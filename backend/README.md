@@ -53,14 +53,21 @@ Copy `backend/.env.example` to `backend/.env` to customize paths, CORS origins, 
 2. **`GET /api/v1/recommendations`** (`?top_k=10`) — Returns valid persisted ranked outfits (excluding outfits with deleted garments or invalidated scores).
 3. **`GET /api/v1/outfits/{outfit_id}`** — Returns outfit details and garment items (marking deleted garments with `removed_from_wardrobe: true`).
 
+### Saved Outfits, Feedback & Preferences
+
+- **`/api/v1/saved-outfits`**: `GET` (sort/paginate), `GET /count`, `POST` (`409` on duplicate), `DELETE /{outfit_id}`
+- **`/api/v1/feedback`**: `GET`, `GET /liked`, `POST`, `PUT /{outfit_id}`, `DELETE /{outfit_id}`, `DELETE` (reset all feedback preserving garments, saved outfits, and preferences)
+- **`/api/v1/preferences`**: `GET` (empty defaults `[]`/`[]`), `PUT` (validated & deduplicated styles/colors)
+
+See [docs/API_CONTRACTS.md](../docs/API_CONTRACTS.md) for complete request/response schemas.
+
 ## Running Backend Tests
 
 ```bash
 .venv/bin/python -m pytest backend/tests -v -s
 ```
 
-## Known Limitations (Phase 4.3)
+## Known Limitations (Phase 4.4)
 
-- Saved outfits, feedback, and preferences CRUD endpoints are not implemented yet (Phase 4.4).
-- Frontend remains connected to mock services until Phase 4.4+ integration.
-- Outfit generation requires at least one item in each of `Tops`, `Bottoms`, and `Shoes`.
+- Frontend remains connected to mock services until Phase 4.5 integration.
+- Persisted feedback and explicit preferences do not alter ML recommendation scores (`0.6 * compat + 0.4 * rank`).

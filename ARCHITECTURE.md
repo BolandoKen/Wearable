@@ -15,8 +15,8 @@ Wearable/
 │   │   ├── core/             # Settings (pydantic-settings)
 │   │   ├── db/               # SQLAlchemy base & session (PRAGMA foreign_keys=ON)
 │   │   ├── models/           # ORM models (garments, outfits, feedback, prefs)
-│   │   ├── repositories/     # SQLAlchemy repositories (garments, outfits)
-│   │   ├── routers/          # FastAPI routers (health, garments, recommendations)
+│   │   ├── repositories/     # SQLAlchemy repositories (garments, outfits, saved, feedback, prefs)
+│   │   ├── routers/          # FastAPI routers (health, garments, recommendations, saved_outfits, feedback, preferences)
 │   │   ├── schemas/          # Pydantic request/response schemas
 │   │   ├── services/         # ML classifier, ML recommender, temp uploads & storage
 │   │   └── main.py           # FastAPI app entrypoint
@@ -68,6 +68,7 @@ Wearable/
 │   ├── types/                # Shared TypeScript types
 │   └── utils/                # Pure utility functions (category mappings)
 ├── docs/
+│   ├── API_CONTRACTS.md      # Implemented FastAPI endpoints & Phase 4.5 checklist
 │   ├── DATABASE_SCHEMA.md    # SQLite schema, ERD & local storage design
 │   ├── DESIGN_SYSTEM.md      # Extracted Figma design tokens & component inventory
 │   └── FRONTEND_AUDIT.md     # Phase 3.7 audit report & Phase 4 API contracts

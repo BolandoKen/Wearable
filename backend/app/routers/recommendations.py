@@ -11,9 +11,9 @@ from backend.app.core.config import Settings, get_settings
 from backend.app.db.session import get_db
 from backend.app.models.outfit import Outfit, build_combination_key
 from backend.app.repositories.outfit_repository import OutfitRepository
+from backend.app.routers._serializers import serialize_outfit_items
 from backend.app.schemas.recommendation import (
     GenerateRecommendationsRequest,
-    OutfitGarmentItemResponse,
     OutfitRecommendationResponse,
     RecommendationsListResponse,
 )
@@ -29,22 +29,7 @@ router = APIRouter(prefix="/api/v1", tags=["recommendations"])
 def _serialize_outfit(
     outfit: Outfit, rank: int | None = None
 ) -> OutfitRecommendationResponse:
-    items = [
-        OutfitGarmentItemResponse(
-            garment_id=item.garment_id,
-            position=item.position,
-            name=item.garment_name_snapshot,
-            display_category=item.display_category_snapshot,
-            ml_category=item.ml_category_snapshot,
-            image_url=(
-                f"/api/v1/garments/{item.garment_id}/image"
-                if item.garment_id is not None
-                else None
-            ),
-            removed_from_wardrobe=item.garment_id is None,
-        )
-        for item in sorted(outfit.items, key=lambda x: x.position)
-    ]
+    items = serialize_outfit_items(outfit)
     return OutfitRecommendationResponse(
         id=outfit.id,
         combination_key=outfit.combination_key,

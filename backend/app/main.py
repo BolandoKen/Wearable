@@ -6,9 +6,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.core.config import get_settings
+from backend.app.routers.feedback import router as feedback_router
 from backend.app.routers.garments import router as garments_router
 from backend.app.routers.health import router as health_router
+from backend.app.routers.preferences import router as preferences_router
 from backend.app.routers.recommendations import router as recommendations_router
+from backend.app.routers.saved_outfits import router as saved_outfits_router
 from backend.app.services.ml_classifier import get_garment_inference_service
 from backend.app.services.ml_recommender import get_outfit_recommendation_service
 
@@ -50,6 +53,9 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(garments_router)
     app.include_router(recommendations_router)
+    app.include_router(saved_outfits_router)
+    app.include_router(feedback_router)
+    app.include_router(preferences_router)
     return app
 
 
