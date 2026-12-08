@@ -39,3 +39,28 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# ide
+.vscode/
+.idea/
+
+# python / fastapi
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# pytorch / ml
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+.ipynb_checkpoints/
+ml/data/
+ml/checkpoints/

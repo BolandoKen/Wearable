@@ -1,0 +1,62 @@
+# Architecture
+
+## Overview
+
+Wearable is structured as a modular web application with a Next.js (App Router) frontend and reserved top-level workspaces for a future Python/FastAPI backend and PyTorch machine learning pipeline.
+
+## Directory Structure
+
+```text
+Wearable/
+├── backend/                  # Future Python + FastAPI backend service
+│   ├── app/
+│   ├── tests/
+│   └── README.md
+├── ml/                       # Future PyTorch ML models and pipelines
+│   ├── models/
+│   ├── pipelines/
+│   ├── notebooks/
+│   └── README.md
+├── public/                   # Static assets served at /
+│   ├── fonts/
+│   ├── icons/
+│   └── images/
+├── src/
+│   ├── app/                  # Next.js App Router entrypoints
+│   │   ├── globals.css
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── components/           # Reusable UI components
+│   ├── hooks/                # Custom React hooks
+│   ├── layouts/              # Page and section layout wrappers
+│   ├── mocks/                # Mock wardrobe and outfit data
+│   ├── services/             # API client layer for FastAPI endpoints
+│   ├── styles/               # Global design tokens and typography
+│   │   ├── tokens.css
+│   │   └── typography.css
+│   ├── types/                # Shared TypeScript types
+│   └── utils/                # Pure utility functions
+├── AGENTS.md
+├── ARCHITECTURE.md
+├── PROGRESS.md
+├── README.md
+├── eslint.config.mjs
+├── next.config.ts
+├── package.json
+└── tsconfig.json
+```
+
+## Key Architectural Decisions
+
+1. **Next.js App Router with `src/` and `@/*` Aliases**
+   - Keeps application routes (`src/app/`) cleanly separated from reusable modules (`src/components/`, `src/services/`, `src/types/`, etc.) while enabling concise imports via `@/*`.
+
+2. **CSS Modules + Token-First Styling (No Utility Frameworks)**
+   - Tailwind CSS and Bootstrap are intentionally excluded so that styles map 1:1 to design tokens and specifications extracted from the Figma design in a later phase.
+   - `src/styles/tokens.css` and `src/styles/typography.css` are imported at the top of `src/app/globals.css` as empty placeholders until Figma tokens are extracted.
+
+3. **Decoupled Service & Mock Layers**
+   - `src/services/` and `src/mocks/` are separated from UI components so frontend development can iterate against typed mock data before connecting to the FastAPI backend.
+
+4. **Co-located `backend/` and `ml/` Workspaces**
+   - Top-level `backend/` and `ml/` directories prepare the repository for Python/FastAPI and PyTorch integration without coupling their tooling or dependencies to the Node.js frontend build.
