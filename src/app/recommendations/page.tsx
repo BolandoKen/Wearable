@@ -205,7 +205,8 @@ export default function RecommendationsPage() {
 
           <p className={styles.footerNote}>
             Outfits are scored from your wardrobe using the compatibility and
-            ranking models. Likes and dislikes are saved to your history.
+            ranking models, then adjusted by your liked and disliked outfit
+            preference memory.
           </p>
         </>
       )}

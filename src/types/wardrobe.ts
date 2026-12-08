@@ -41,6 +41,9 @@ export interface Outfit {
   title: string;
   description: string;
   compatibilityPercent: number;
+  baseScore?: number | null;
+  preferenceScore?: number | null;
+  personalizedScore?: number | null;
   explanation: string;
   garments: Garment[];
 }

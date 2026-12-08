@@ -156,7 +156,7 @@ class OutfitRepository:
         self.db.flush()
         return outfit
 
-    def list_valid_ranked_outfits(self, top_k: int = 10) -> list[Outfit]:
+    def list_valid_ranked_outfits(self, top_k: int | None = 10) -> list[Outfit]:
         """Return persisted outfits with valid garments and non-stale scores."""
         stale_subq = (
             select(OutfitItem.outfit_id)
@@ -176,9 +176,39 @@ class OutfitRepository:
                 desc(Outfit.ranking_score),
                 Outfit.combination_key,
             )
-            .limit(top_k)
         )
+        if top_k is not None:
+            stmt = stmt.limit(top_k)
         return list(self.db.execute(stmt).unique().scalars().all())
+
+    def load_garment_embeddings_for_outfits(
+        self, outfits: list[Outfit]
+    ) -> dict[str, np.ndarray]:
+        """Batch-load validated garment embeddings referenced by a list of outfits."""
+        garment_ids = {
+            item.garment_id
+            for outfit in outfits
+            for item in outfit.items
+            if item.garment_id is not None
+        }
+        if not garment_ids:
+            return {}
+
+        garments = list(
+            self.db.execute(
+                select(Garment)
+                .options(joinedload(Garment.embedding))
+                .where(Garment.id.in_(garment_ids))
+            )
+            .scalars()
+            .all()
+        )
+        result: dict[str, np.ndarray] = {}
+        for garment in garments:
+            vec = _extract_valid_embedding(garment)
+            if vec is not None:
+                result[garment.id] = vec
+        return result
 
     def get_by_id(self, outfit_id: str) -> Outfit | None:
         stmt = (

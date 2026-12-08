@@ -37,10 +37,11 @@ OpenAPI Docs: `http://localhost:8000/docs`
 ## 3. Outfit Generation, Ranking & Retrieval (`/api/v1/recommendations`, `/api/v1/outfits`)
 
 - **`POST /api/v1/recommendations/generate`** (`{ top_k?: 1..50 }`, default `10`)
-  - Uses cached 768-dim SQLite embeddings; scores `(Tops, Bottoms, Shoes)` with `combined_score = 0.6 * compatibility_score + 0.4 * ranking_score`.
+  - Uses cached 768-dim SQLite embeddings; computes `base_score = 0.6 * compatibility_score + 0.4 * ranking_score`, derives the 768-dim preference profile from `outfit_feedback` (`lr=0.2`), and personalizes all candidates via `personalized_score = base_score + 0.3 * preference_score` before `top_k` selection.
   - **Response (`200`):** `{ items: OutfitRecommendationResponse[], total_candidates, evaluated_candidates, truncated, missing_categories, skipped_garment_ids, generated_at }`
+  - `OutfitRecommendationResponse` includes separate `compatibility_score`, `ranking_score`, `combined_score` (`base_score`), `base_score`, `preference_score`, and unbounded `personalized_score`.
 - **`GET /api/v1/recommendations`** (`?top_k=10`)
-  - Returns persisted non-stale outfits excluding deleted garments.
+  - Returns persisted non-stale outfits ranked by current adaptive preference memory.
 - **`GET /api/v1/outfits/{outfit_id}`** (`200` / `404`)
 
 ---

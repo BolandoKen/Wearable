@@ -192,11 +192,18 @@ def test_feedback_lifecycle_reset_and_score_invariance(full_client) -> None:
     assert liked["total"] == 1
     assert liked["items"][0]["outfit_id"] == o1_id
 
-    # Recommendation scores remain invariant despite preferences & feedback
+    # Base ML scores remain invariant despite preferences & feedback,
+    # while personalized_score reflects active feedback.
     gen_after = tc.post("/api/v1/recommendations/generate", json={"top_k": 4}).json()
-    assert [i["combined_score"] for i in gen_after["items"]] == [
-        i["combined_score"] for i in gen_before["items"]
-    ]
+    before_by_id = {i["id"]: i for i in gen_before["items"]}
+    for item in gen_after["items"]:
+        assert item["combined_score"] == pytest.approx(
+            before_by_id[item["id"]]["combined_score"]
+        )
+        assert item["base_score"] == pytest.approx(
+            before_by_id[item["id"]]["combined_score"]
+        )
+    assert any(abs(i["preference_score"]) > 0 for i in gen_after["items"])
 
     # Reset all feedback -> clears feedback while preserving garments, saved outfits, preferences
     reset_resp = tc.delete("/api/v1/feedback")
@@ -204,6 +211,13 @@ def test_feedback_lifecycle_reset_and_score_invariance(full_client) -> None:
     assert reset_resp.json()["cleared_count"] == 1
     assert tc.get("/api/v1/feedback/liked").json()["total"] == 0
     assert tc.get("/api/v1/feedback").json()["total"] == 0
+
+    # Baseline rankings and zero preference_score are restored after reset
+    gen_reset = tc.post("/api/v1/recommendations/generate", json={"top_k": 4}).json()
+    assert [i["id"] for i in gen_reset["items"]] == [
+        i["id"] for i in gen_before["items"]
+    ]
+    assert all(i["preference_score"] == 0.0 for i in gen_reset["items"])
 
     assert tc.get("/api/v1/garments/stats").json()["total_garments"] == 5
     assert tc.get("/api/v1/saved-outfits/count").json()["count"] == 1

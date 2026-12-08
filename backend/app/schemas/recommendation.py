@@ -18,7 +18,7 @@ class OutfitGarmentItemResponse(BaseModel):
 
 
 class OutfitRecommendationResponse(BaseModel):
-    """Ranked outfit recommendation with separate ML model scores."""
+    """Ranked outfit recommendation with separate base, preference, and personalized scores."""
 
     id: str
     combination_key: str
@@ -27,6 +27,9 @@ class OutfitRecommendationResponse(BaseModel):
     compatibility_score: float | None = None
     ranking_score: float | None = None
     combined_score: float | None = None
+    base_score: float | None = None
+    preference_score: float = 0.0
+    personalized_score: float | None = None
     items: list[OutfitGarmentItemResponse]
     created_at: datetime
     updated_at: datetime

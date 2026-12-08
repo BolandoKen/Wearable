@@ -2,21 +2,19 @@
 
 ## Current Phase
 
-**Phase 4.5: Frontend–Backend Integration** — Complete
+**Phase 4.6: Adaptive Preference Memory** — Complete
 
-## Completed Tasks (Phase 4.5)
+## Completed Tasks (Phase 4.6)
 
-- [x] Added `.env.example` (`NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`) and centralized typed `apiClient` (`src/services/apiClient.ts`) with `ApiError` normalization, `AbortSignal` cancellation, JSON/multipart handling, and safe/versioned image URL resolution
-- [x] Implemented typed API services for all domains: `wardrobe.ts`, `recommendations.ts`, `savedOutfits.ts`, `feedback.ts`, and `preferences.ts`, plus `src/constants/user.ts` replacing runtime mock imports
-- [x] Refactored `WardrobeContext` (`src/context/WardrobeContext.tsx`) to hydrate garments, wardrobe stats, ML-generated recommendations, saved outfits, feedback/liked outfits, and explicit preferences from SQLite via FastAPI on startup
-- [x] Connected `AddClothingModal`, `My Wardrobe`, and `Overview` to live two-step ViT classification (`POST /api/v1/garments/classify` + `POST /api/v1/garments`), metadata editing (`PATCH`), image replacement (`PUT /image`), deletion (`DELETE`), and backend search/filter/sort/pagination
-- [x] Connected `Overview` and `Recommendations` to live ML-ranked outfits (`GET /api/v1/recommendations`, `POST /api/v1/recommendations/generate`) using real compatibility + ranking scores with zero fabricated explanations or mock fallbacks
-- [x] Connected `Saved Outfits` and `Preferences` to persistent endpoints (`/api/v1/saved-outfits`, `/api/v1/feedback`, `/api/v1/preferences`) with empty, loading, error, and retry states
-- [x] Verified `22/22` backend pytest tests, `npx tsc --noEmit`, `npm run lint`, `npm run build`, and full end-to-end Playwright integration tests across all 5 routes against an isolated SQLite DB and storage directory
-- [x] **Manual Testing Fixes:** Added backend HEIC/HEIF → JPEG conversion + startup `repair_existing_heic_garments` migration, disabled dropzone after image selection with stale metadata/classification reset on replace/remove, added `GarmentImage` `onError` fallback across all pages, removed redundant outfit descriptions with long-title wrapping, and renamed compatibility labels to `Match score` / `How it scored` (`23/23` pytest + Playwright verification passed)
+- [x] Added feedback-time 768-dim outfit embedding persistence (`outfit_embedding_blob`, `embedding_dim`) to `OutfitFeedback` via Alembic migration `6644a1f0d9fa` for exact feedback reversal and deleted-garment retention
+- [x] Implemented `preference_memory.py` matching `Adaptive_Wardrobe_ViT_revised.ipynb` (Phase 8, Cells 188–202): L2-normalized mean outfit embeddings, learning rate `0.2`, cosine similarity against derived 768-dim profile, and personalization weight `0.3`
+- [x] Integrated adaptive preference personalization into `POST /api/v1/recommendations/generate` (before `top_k` selection) and `GET /api/v1/recommendations`, preserving `base_score`, `preference_score`, and unbounded `personalized_score` separately
+- [x] Updated frontend score displays (`Match score` for bounded base ML `%`, decimal `Personalized rank score` when active, and `How it scored` explanations) and removed unsupported style/color preference controls from `/preferences` without deleting database records
+- [x] Reproduced the notebook Phase 8 experiment (`12/18` = **66.67%** ranking change rate, Rank 3 → Rank 9 on disliked outfit) and verified `25/25` pytest tests, `npx tsc --noEmit`, `npm run lint`, `npm run build`, and Playwright E2E integration tests
 
 ## Completed Phases
 
+- [x] **Phase 4.5:** Frontend–Backend Integration across all 5 Next.js routes + manual testing fixes (HEIC → JPEG conversion, dropzone UX, image fallbacks, wrapping, label updates)
 - [x] **Phase 4.4:** Saved Outfits, Feedback & Preferences API (`/api/v1/saved-outfits`, `/api/v1/feedback`, `/api/v1/preferences`)
 - [x] **Phase 4.3:** Outfit generation & ranking API (`POST /api/v1/recommendations/generate`, `GET /api/v1/recommendations`, `GET /api/v1/outfits/{id}`) with `0.00e+00` parity vs local ML pipeline
 - [x] **Phase 4.2:** Garment upload, two-step ViT classification, and wardrobe CRUD API
@@ -28,5 +26,5 @@
 ## Known Limitations
 
 - Single-user local application (`LOCAL_USER_PROFILE` in `src/constants/user.ts`); authentication and multi-user accounts are outside current scope.
-- Explicit preferences and like/dislike feedback are persisted in SQLite and do not alter ML compatibility/ranking scores (`0.6 * compatibility_score + 0.4 * ranking_score`).
+- `user_preferences` (`/api/v1/preferences`) remains in SQLite/API for backward compatibility, while the UI exposes only feedback-driven preference memory (`Previously liked` and `Reset learned preferences`).
 - `src/mocks/` files remain in the repository for reference only and are no longer imported by any runtime route or context.

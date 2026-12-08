@@ -1,15 +1,17 @@
-"""Outfit generation, ranking, and outfit retrieval API endpoints."""
+"""Outfit generation, personalized ranking, and outfit retrieval API endpoints."""
 
 from datetime import datetime, timezone
 from itertools import islice, product
 
 import anyio
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+import numpy as np
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import Settings, get_settings
 from backend.app.db.session import get_db
 from backend.app.models.outfit import Outfit, build_combination_key
+from backend.app.repositories.feedback_repository import FeedbackRepository
 from backend.app.repositories.outfit_repository import OutfitRepository
 from backend.app.routers._serializers import serialize_outfit_items
 from backend.app.schemas.recommendation import (
@@ -22,14 +24,33 @@ from backend.app.services.ml_recommender import (
     RecommendationModelInitError,
     get_outfit_recommendation_service,
 )
+from backend.app.services.preference_memory import (
+    compute_outfit_embedding,
+    compute_personalized_score,
+    score_preference_alignment,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["recommendations"])
 
 
 def _serialize_outfit(
-    outfit: Outfit, rank: int | None = None
+    outfit: Outfit,
+    *,
+    rank: int | None = None,
+    preference_score: float = 0.0,
+    personalized_score: float | None = None,
 ) -> OutfitRecommendationResponse:
     items = serialize_outfit_items(outfit)
+    base_score = outfit.combined_score
+    effective_personalized = (
+        personalized_score
+        if personalized_score is not None
+        else (
+            compute_personalized_score(base_score, preference_score)
+            if base_score is not None
+            else None
+        )
+    )
     return OutfitRecommendationResponse(
         id=outfit.id,
         combination_key=outfit.combination_key,
@@ -37,11 +58,41 @@ def _serialize_outfit(
         title=outfit.title,
         compatibility_score=outfit.compatibility_score,
         ranking_score=outfit.ranking_score,
-        combined_score=outfit.combined_score,
+        combined_score=base_score,
+        base_score=base_score,
+        preference_score=preference_score,
+        personalized_score=effective_personalized,
         items=items,
         created_at=outfit.created_at,
         updated_at=outfit.updated_at,
     )
+
+
+def _compute_persisted_outfit_preference(
+    outfit: Outfit,
+    profile: np.ndarray,
+    garment_embeddings: dict[str, np.ndarray],
+) -> tuple[float, float | None]:
+    base_score = outfit.combined_score
+    if base_score is None:
+        return 0.0, None
+
+    vectors: list[np.ndarray] = []
+    for item in sorted(outfit.items, key=lambda x: x.position):
+        if item.garment_id is None:
+            return 0.0, base_score
+        vec = garment_embeddings.get(item.garment_id)
+        if vec is None:
+            return 0.0, base_score
+        vectors.append(vec)
+
+    if not vectors:
+        return 0.0, base_score
+
+    outfit_emb = compute_outfit_embedding(vectors)
+    pref_score = score_preference_alignment(outfit_emb, profile)
+    pers_score = compute_personalized_score(base_score, pref_score)
+    return pref_score, pers_score
 
 
 @router.post(
@@ -57,7 +108,7 @@ async def generate_recommendations(
         get_outfit_recommendation_service
     ),
 ) -> RecommendationsListResponse:
-    """Generate (Tops, Bottoms, Shoes) outfits using cached SQLite embeddings."""
+    """Generate (Tops, Bottoms, Shoes) outfits and personalize rankings before top-k."""
     top_k = payload.top_k if payload is not None else 10
     repo = OutfitRepository(db)
     pool = repo.load_candidate_pool()
@@ -98,25 +149,43 @@ async def generate_recommendations(
             detail=str(exc),
         ) from exc
 
+    profile = FeedbackRepository(db).compute_preference_profile()
+
     scored_rows = []
     for (top, bottom, shoe), score in zip(candidate_triplets, scores):
         combo_key = build_combination_key(
             [top.garment.id, bottom.garment.id, shoe.garment.id]
         )
-        scored_rows.append(((top.garment, bottom.garment, shoe.garment), score, combo_key))
+        outfit_emb = compute_outfit_embedding(
+            [top.embedding, bottom.embedding, shoe.embedding]
+        )
+        pref_score = score_preference_alignment(outfit_emb, profile)
+        pers_score = compute_personalized_score(score.combined_score, pref_score)
+        scored_rows.append(
+            (
+                (top.garment, bottom.garment, shoe.garment),
+                score,
+                pref_score,
+                pers_score,
+                combo_key,
+            )
+        )
 
     scored_rows.sort(
         key=lambda row: (
+            -row[3],
             -row[1].combined_score,
             -row[1].compatibility_score,
             -row[1].ranking_score,
-            row[2],
+            row[4],
         )
     )
 
     top_rows = scored_rows[:top_k]
-    persisted: list[Outfit] = []
-    for garments, score, _combo_key in top_rows:
+    serialized: list[OutfitRecommendationResponse] = []
+    for rank_idx, (garments, score, pref_score, pers_score, _combo_key) in enumerate(
+        top_rows, start=1
+    ):
         top_g, bottom_g, shoe_g = garments
         outfit = repo.upsert_scored_outfit(
             garments=garments,
@@ -125,15 +194,19 @@ async def generate_recommendations(
             combined_score=score.combined_score,
             title=f"{top_g.name} · {bottom_g.name} · {shoe_g.name}",
         )
-        persisted.append(outfit)
+        serialized.append(
+            _serialize_outfit(
+                outfit,
+                rank=rank_idx,
+                preference_score=pref_score,
+                personalized_score=pers_score,
+            )
+        )
 
     db.commit()
 
     return RecommendationsListResponse(
-        items=[
-            _serialize_outfit(outfit, rank=idx)
-            for idx, outfit in enumerate(persisted, start=1)
-        ],
+        items=serialized,
         total_candidates=total_candidates,
         evaluated_candidates=len(candidate_triplets),
         truncated=truncated,
@@ -152,7 +225,7 @@ def list_recommendations(
     top_k: int = Query(default=10, ge=1, le=50),
     db: Session = Depends(get_db),
 ) -> RecommendationsListResponse:
-    """Return currently valid persisted ranked outfits without rerunning ML."""
+    """Return currently valid persisted outfits ranked by adaptive preference memory."""
     repo = OutfitRepository(db)
     pool = repo.load_candidate_pool()
     now = datetime.now(timezone.utc)
@@ -169,15 +242,44 @@ def list_recommendations(
         )
 
     total_candidates = len(pool.tops) * len(pool.bottoms) * len(pool.shoes)
-    outfits = repo.list_valid_ranked_outfits(top_k=top_k)
+    outfits = repo.list_valid_ranked_outfits(top_k=None)
+    garment_embeddings = repo.load_garment_embeddings_for_outfits(outfits)
+    profile = FeedbackRepository(db).compute_preference_profile()
+
+    ranked_items: list[tuple[Outfit, float, float]] = []
+    for outfit in outfits:
+        pref_score, pers_score = _compute_persisted_outfit_preference(
+            outfit, profile, garment_embeddings
+        )
+        effective_pers = pers_score if pers_score is not None else 0.0
+        ranked_items.append((outfit, pref_score, effective_pers))
+
+    ranked_items.sort(
+        key=lambda row: (
+            -row[2],
+            -(row[0].combined_score or 0.0),
+            -(row[0].compatibility_score or 0.0),
+            -(row[0].ranking_score or 0.0),
+            row[0].combination_key,
+        )
+    )
+
+    selected = ranked_items[:top_k]
 
     return RecommendationsListResponse(
         items=[
-            _serialize_outfit(outfit, rank=idx)
-            for idx, outfit in enumerate(outfits, start=1)
+            _serialize_outfit(
+                outfit,
+                rank=idx,
+                preference_score=pref_score,
+                personalized_score=pers_score,
+            )
+            for idx, (outfit, pref_score, pers_score) in enumerate(
+                selected, start=1
+            )
         ],
         total_candidates=total_candidates,
-        evaluated_candidates=len(outfits),
+        evaluated_candidates=len(selected),
         truncated=False,
         missing_categories=[],
         skipped_garment_ids=pool.skipped_garment_ids,
@@ -202,4 +304,13 @@ def get_outfit(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Outfit '{outfit_id}' not found.",
         )
-    return _serialize_outfit(outfit)
+    garment_embeddings = repo.load_garment_embeddings_for_outfits([outfit])
+    profile = FeedbackRepository(db).compute_preference_profile()
+    pref_score, pers_score = _compute_persisted_outfit_preference(
+        outfit, profile, garment_embeddings
+    )
+    return _serialize_outfit(
+        outfit,
+        preference_score=pref_score,
+        personalized_score=pers_score,
+    )

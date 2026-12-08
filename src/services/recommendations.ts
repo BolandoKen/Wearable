@@ -24,6 +24,9 @@ export interface OutfitRecommendationDTO {
   compatibility_score: number | null;
   ranking_score: number | null;
   combined_score: number | null;
+  base_score?: number | null;
+  preference_score?: number;
+  personalized_score?: number | null;
   items: OutfitGarmentItemDTO[];
   created_at: string;
   updated_at: string;
@@ -80,12 +83,15 @@ export function buildScoreExplanation(params: {
   compatibilityScore: number | null;
   rankingScore: number | null;
   combinedScore: number | null;
+  preferenceScore?: number | null;
+  personalizedScore?: number | null;
   scoresAreStale?: boolean;
 }): string {
   if (params.scoresAreStale) {
-    return "One or more garments in this outfit were removed from your wardrobe; historical compatibility scores are preserved.";
+    return "One or more garments in this outfit were removed from your wardrobe; historical match scores are preserved.";
   }
 
+  let baseText: string;
   if (
     params.compatibilityScore !== null &&
     params.rankingScore !== null &&
@@ -94,14 +100,25 @@ export function buildScoreExplanation(params: {
     const compatPct = Math.round(params.compatibilityScore * 100);
     const rankPct = Math.round(params.rankingScore * 100);
     const combinedPct = Math.round(params.combinedScore * 100);
-    return `Scored by the compatibility model (${compatPct}%) and outfit ranker (${rankPct}%) for a ${combinedPct}% combined match.`;
+    baseText = `Compatibility (${compatPct}%) and outfit ranker (${rankPct}%) combine for a ${combinedPct}% base match score.`;
+  } else if (params.combinedScore !== null) {
+    baseText = `Base ML match score: ${Math.round(params.combinedScore * 100)}%.`;
+  } else {
+    baseText = "Generated from your current wardrobe items.";
   }
 
-  if (params.combinedScore !== null) {
-    return `Combined ML match score: ${Math.round(params.combinedScore * 100)}%.`;
+  if (
+    params.preferenceScore !== undefined &&
+    params.preferenceScore !== null &&
+    Math.abs(params.preferenceScore) > 1e-6 &&
+    params.personalizedScore !== undefined &&
+    params.personalizedScore !== null
+  ) {
+    const sign = params.preferenceScore >= 0 ? "+" : "";
+    baseText += ` Personalized ranking score: ${params.personalizedScore.toFixed(3)} (preference alignment ${sign}${params.preferenceScore.toFixed(3)} at 0.3 weight).`;
   }
 
-  return "Generated from your current wardrobe items.";
+  return baseText;
 }
 
 export function computeCompatibilityPercent(
@@ -119,6 +136,10 @@ export function mapRecommendationDtoToOutfit(
   const rankNumber = dto.rank ?? index + 1;
   const paddedRank = String(rankNumber).padStart(2, "0");
 
+  const baseScore = dto.base_score ?? dto.combined_score;
+  const preferenceScore = dto.preference_score ?? 0;
+  const personalizedScore = dto.personalized_score ?? baseScore;
+
   return {
     id: dto.id,
     editorialTag:
@@ -129,13 +150,18 @@ export function mapRecommendationDtoToOutfit(
     title: dto.title,
     description: "",
     compatibilityPercent: computeCompatibilityPercent(
-      dto.combined_score,
+      baseScore,
       dto.compatibility_score
     ),
+    baseScore,
+    preferenceScore,
+    personalizedScore,
     explanation: buildScoreExplanation({
       compatibilityScore: dto.compatibility_score,
       rankingScore: dto.ranking_score,
-      combinedScore: dto.combined_score,
+      combinedScore: baseScore,
+      preferenceScore,
+      personalizedScore,
     }),
     garments: mapOutfitItemsToGarments(dto.id, dto.items),
   };

@@ -9,6 +9,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -137,6 +138,10 @@ class OutfitFeedback(Base):
         unique=True,
     )
     feedback: Mapped[str] = mapped_column(String(16), nullable=False)
+    outfit_embedding_blob: Mapped[bytes | None] = mapped_column(
+        LargeBinary, nullable=True
+    )
+    embedding_dim: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )

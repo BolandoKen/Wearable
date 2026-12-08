@@ -50,6 +50,17 @@ export function FeaturedOutfit({
             <p className={styles.compatibility}>
               Match score: {outfit.compatibilityPercent}%
             </p>
+            {outfit.preferenceScore !== undefined &&
+              outfit.preferenceScore !== null &&
+              Math.abs(outfit.preferenceScore) > 1e-6 &&
+              outfit.personalizedScore !== undefined &&
+              outfit.personalizedScore !== null && (
+                <p className={styles.description}>
+                  Personalized rank score: {outfit.personalizedScore.toFixed(3)} (
+                  {outfit.preferenceScore >= 0 ? "+" : ""}
+                  {outfit.preferenceScore.toFixed(3)} preference)
+                </p>
+              )}
             {outfit.description &&
               outfit.description.trim() !== outfit.title.trim() && (
                 <p className={styles.description}>{outfit.description}</p>

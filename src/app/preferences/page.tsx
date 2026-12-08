@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "@/components/Button";
 import { OutfitDetail } from "@/components/OutfitDetail";
 import { SavedOutfitCard } from "@/components/SavedOutfitCard";
@@ -9,120 +9,26 @@ import { LOCAL_USER_PROFILE } from "@/constants/user";
 import { useWardrobe } from "@/context/WardrobeContext";
 import { AppShell } from "@/layouts/AppShell";
 import { getErrorMessage } from "@/services/apiClient";
-import type {
-  ColorPreference,
-  FeedbackState,
-  Outfit,
-  StylePreference,
-} from "@/types/wardrobe";
+import type { FeedbackState, Outfit } from "@/types/wardrobe";
 import styles from "./page.module.css";
-
-const STYLE_OPTIONS: StylePreference[] = [
-  "Minimal",
-  "Casual",
-  "Classic",
-  "Tailored",
-  "Sporty",
-  "Relaxed",
-];
-
-const COLOR_OPTIONS: ColorPreference[] = [
-  "Black",
-  "White",
-  "Gray",
-  "Navy",
-  "Beige",
-  "Olive",
-];
-
-function setsMatch<T>(a: T[], b: T[]): boolean {
-  if (a.length !== b.length) return false;
-  const setA = new Set(a);
-  return b.every((item) => setA.has(item));
-}
 
 export default function PreferencesPage() {
   const {
-    preferences,
-    isLoadingPreferences,
-    preferencesError,
-    refreshPreferences,
     likedOutfits,
     isLoadingFeedback,
     feedbackError,
     refreshFeedback,
     savedOutfitIds,
     outfitFeedback,
-    updatePreferences,
     toggleSaveOutfit,
     setOutfitFeedback,
     resetFeedbackHistory,
   } = useWardrobe();
 
-  const [editedStyles, setEditedStyles] = useState<StylePreference[] | null>(
-    null
-  );
-  const [editedColors, setEditedColors] = useState<ColorPreference[] | null>(
-    null
-  );
-  const [isSaving, setIsSaving] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [detailOutfitId, setDetailOutfitId] = useState<string | null>(null);
-
-  const draftStyles = editedStyles ?? preferences.styles;
-  const draftColors = editedColors ?? preferences.colors;
-
-  const hasUnsavedChanges = useMemo(
-    () =>
-      !setsMatch(draftStyles, preferences.styles) ||
-      !setsMatch(draftColors, preferences.colors),
-    [draftStyles, draftColors, preferences.styles, preferences.colors]
-  );
-
-  const toggleStyle = (style: StylePreference) => {
-    setSavedNotice(false);
-    setActionError(null);
-    setEditedStyles((prev) => {
-      const base = prev ?? preferences.styles;
-      return base.includes(style)
-        ? base.filter((s) => s !== style)
-        : [...base, style];
-    });
-  };
-
-  const toggleColor = (color: ColorPreference) => {
-    setSavedNotice(false);
-    setActionError(null);
-    setEditedColors((prev) => {
-      const base = prev ?? preferences.colors;
-      return base.includes(color)
-        ? base.filter((c) => c !== color)
-        : [...base, color];
-    });
-  };
-
-  const handleSavePreferences = async () => {
-    setActionError(null);
-    setIsSaving(true);
-    try {
-      await updatePreferences({
-        styles: draftStyles,
-        colors: draftColors,
-      });
-      setEditedStyles(null);
-      setEditedColors(null);
-      setSavedNotice(true);
-    } catch (error) {
-      setActionError(
-        getErrorMessage(error, "Unable to save preferences. Please try again.")
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   const handleToggleSave = async (outfitId: string) => {
     setActionError(null);
@@ -179,127 +85,16 @@ export default function PreferencesPage() {
           <p className={styles.eyebrow}>MAKE IT YOURS</p>
           <h1 className={styles.headline}>Preferences</h1>
           <p className={styles.subheadline}>
-            A little direction for a more personal edit.
+            Your likes and dislikes shape future outfit rankings.
           </p>
-        </div>
-        <div className={styles.desktopSaveAction}>
-          {hasUnsavedChanges && (
-            <span className={styles.unsavedHint}>Unsaved changes</span>
-          )}
-          {savedNotice && !hasUnsavedChanges && (
-            <span className={styles.savedHint} role="status">
-              Preferences saved
-            </span>
-          )}
-          <Button
-            variant="primary"
-            disabled={isSaving || isLoadingPreferences}
-            onClick={() => void handleSavePreferences()}
-          >
-            {isSaving ? "Saving…" : "Save preferences"}
-          </Button>
         </div>
       </header>
 
-      {(actionError || preferencesError) && (
+      {actionError && (
         <div className={styles.emptyLiked} role="alert">
-          <p className={styles.emptyTitle}>
-            {actionError ?? preferencesError}
-          </p>
-          {preferencesError && (
-            <Button
-              variant="secondary"
-              onClick={() => void refreshPreferences()}
-            >
-              Retry
-            </Button>
-          )}
+          <p className={styles.emptyTitle}>{actionError}</p>
         </div>
       )}
-
-      <div className={styles.preferencesGrid} aria-busy={isLoadingPreferences}>
-        <section
-          className={styles.prefCard}
-          aria-labelledby="preferred-styles-heading"
-        >
-          <h2 id="preferred-styles-heading" className={styles.cardTitle}>
-            Preferred styles
-          </h2>
-          <p className={styles.cardSubtitle}>
-            Choose the styles you reach for most.
-          </p>
-          <div
-            className={styles.chipGroup}
-            role="group"
-            aria-label="Preferred styles"
-          >
-            {STYLE_OPTIONS.map((style) => {
-              const isSelected = draftStyles.includes(style);
-              return (
-                <button
-                  key={style}
-                  type="button"
-                  className={`${styles.chip} ${
-                    isSelected ? styles.chipSelected : ""
-                  }`}
-                  aria-pressed={isSelected}
-                  disabled={isSaving}
-                  onClick={() => toggleStyle(style)}
-                >
-                  {isSelected && (
-                    <Check size={14} strokeWidth={2} aria-hidden="true" />
-                  )}
-                  <span>{style}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className={styles.cardHelper}>
-            Select more than one. You can change these anytime.
-          </p>
-        </section>
-
-        <section
-          className={styles.prefCard}
-          aria-labelledby="preferred-colors-heading"
-        >
-          <h2 id="preferred-colors-heading" className={styles.cardTitle}>
-            Preferred colors
-          </h2>
-          <p className={styles.cardSubtitle}>
-            Choose the tones you feel best in.
-          </p>
-          <div
-            className={styles.chipGroup}
-            role="group"
-            aria-label="Preferred colors"
-          >
-            {COLOR_OPTIONS.map((color) => {
-              const isSelected = draftColors.includes(color);
-              return (
-                <button
-                  key={color}
-                  type="button"
-                  className={`${styles.chip} ${
-                    isSelected ? styles.chipSelected : ""
-                  }`}
-                  aria-pressed={isSelected}
-                  disabled={isSaving}
-                  onClick={() => toggleColor(color)}
-                >
-                  {isSelected && (
-                    <Check size={14} strokeWidth={2} aria-hidden="true" />
-                  )}
-                  <span>{color}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className={styles.cardHelper}>
-            Select more than one. You can change these anytime.
-          </p>
-        </section>
-      </div>
 
       <section
         className={styles.likedSection}
@@ -310,7 +105,7 @@ export default function PreferencesPage() {
             Previously liked
           </h2>
           <p className={styles.sectionMeta}>
-            Your liked outfits saved in the database
+            Your liked outfits stored in preference memory
           </p>
         </div>
 
@@ -359,8 +154,8 @@ export default function PreferencesPage() {
             Start with a clean slate
           </h2>
           <p className={styles.cardSubtitle}>
-            Clear your like and dislike history. Your wardrobe and saved outfits
-            stay as they are.
+            Clear your like and dislike history to restore baseline outfit
+            rankings. Your wardrobe and saved outfits stay as they are.
           </p>
         </div>
         <Button
@@ -374,28 +169,9 @@ export default function PreferencesPage() {
       </section>
 
       <p className={styles.footerNote}>
-        Preferences and feedback are saved to your local database.
-        Recommendations use only the clothes you own.
+        Preferences are learned from your outfit likes and dislikes using visual
+        similarity. Recommendations use only the clothes you own.
       </p>
-
-      <div className={styles.mobileSaveAction}>
-        {hasUnsavedChanges && (
-          <p className={styles.unsavedHint}>Unsaved changes</p>
-        )}
-        {savedNotice && !hasUnsavedChanges && (
-          <p className={styles.savedHint} role="status">
-            Preferences saved
-          </p>
-        )}
-        <Button
-          variant="primary"
-          fullWidth
-          disabled={isSaving || isLoadingPreferences}
-          onClick={() => void handleSavePreferences()}
-        >
-          {isSaving ? "Saving…" : "Save preferences"}
-        </Button>
-      </div>
 
       <ResetConfirmationModal
         isOpen={isResetModalOpen}
@@ -507,8 +283,9 @@ function ResetConfirmationModal({
           </button>
         </div>
         <p className={styles.modalBody}>
-          This will clear your like and dislike history. Your wardrobe garments,
-          saved outfits, and selected styles and colors will remain unchanged.
+          This will clear your like and dislike history and restore baseline
+          outfit rankings. Your wardrobe garments and saved outfits will remain
+          unchanged.
         </p>
         <div className={styles.modalActions}>
           <Button
