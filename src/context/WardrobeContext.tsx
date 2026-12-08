@@ -8,11 +8,18 @@ import {
   type ReactNode,
 } from "react";
 import { INITIAL_WARDROBE_GARMENTS } from "@/mocks/wardrobe";
-import type { Garment, GarmentCategory, WardrobeStats } from "@/types/wardrobe";
+import type {
+  FeedbackState,
+  Garment,
+  GarmentCategory,
+  WardrobeStats,
+} from "@/types/wardrobe";
 import { DISPLAY_CATEGORIES, toMLCategory } from "@/utils/categories";
 
 interface WardrobeState {
   garments: Garment[];
+  savedOutfitIds: string[];
+  outfitFeedback: Record<string, FeedbackState>;
 }
 
 export interface AddGarmentInput {
@@ -33,7 +40,12 @@ export interface UpdateGarmentInput {
 type WardrobeAction =
   | { type: "ADD_GARMENT"; payload: AddGarmentInput }
   | { type: "UPDATE_GARMENT"; payload: UpdateGarmentInput }
-  | { type: "REMOVE_GARMENT"; payload: { id: string } };
+  | { type: "REMOVE_GARMENT"; payload: { id: string } }
+  | { type: "TOGGLE_SAVE_OUTFIT"; payload: { outfitId: string } }
+  | {
+      type: "SET_OUTFIT_FEEDBACK";
+      payload: { outfitId: string; feedback: FeedbackState };
+    };
 
 function wardrobeReducer(
   state: WardrobeState,
@@ -65,17 +77,17 @@ function wardrobeReducer(
         garments: state.garments.map((garment) =>
           garment.id === action.payload.id
             ? {
-              ...garment,
-              name: action.payload.name.trim(),
-              category: action.payload.category,
-              mlCategory: toMLCategory(action.payload.category),
-              color: action.payload.color?.trim() || garment.color,
-              placeholderLabel: `${action.payload.category.toUpperCase()} IMAGE`,
-              imageUrl:
-                action.payload.imageUrl !== undefined
-                  ? action.payload.imageUrl
-                  : garment.imageUrl,
-            }
+                ...garment,
+                name: action.payload.name.trim(),
+                category: action.payload.category,
+                mlCategory: toMLCategory(action.payload.category),
+                color: action.payload.color?.trim() || garment.color,
+                placeholderLabel: `${action.payload.category.toUpperCase()} IMAGE`,
+                imageUrl:
+                  action.payload.imageUrl !== undefined
+                    ? action.payload.imageUrl
+                    : garment.imageUrl,
+              }
             : garment
         ),
       };
@@ -90,6 +102,29 @@ function wardrobeReducer(
       };
     }
 
+    case "TOGGLE_SAVE_OUTFIT": {
+      const { outfitId } = action.payload;
+      const exists = state.savedOutfitIds.includes(outfitId);
+      const savedOutfitIds = exists
+        ? state.savedOutfitIds.filter((id) => id !== outfitId)
+        : Array.from(new Set([...state.savedOutfitIds, outfitId]));
+      return {
+        ...state,
+        savedOutfitIds,
+      };
+    }
+
+    case "SET_OUTFIT_FEEDBACK": {
+      const { outfitId, feedback } = action.payload;
+      return {
+        ...state,
+        outfitFeedback: {
+          ...state.outfitFeedback,
+          [outfitId]: feedback,
+        },
+      };
+    }
+
     default:
       return state;
   }
@@ -100,9 +135,13 @@ interface WardrobeContextValue {
   categoryCounts: Record<GarmentCategory, number>;
   wardrobeStats: WardrobeStats;
   recentGarments: Garment[];
+  savedOutfitIds: string[];
+  outfitFeedback: Record<string, FeedbackState>;
   addGarment: (input: AddGarmentInput) => void;
   updateGarment: (input: UpdateGarmentInput) => void;
   removeGarment: (id: string) => void;
+  toggleSaveOutfit: (outfitId: string) => void;
+  setOutfitFeedback: (outfitId: string, feedback: FeedbackState) => void;
 }
 
 const WardrobeContext = createContext<WardrobeContextValue | null>(null);
@@ -110,6 +149,8 @@ const WardrobeContext = createContext<WardrobeContextValue | null>(null);
 export function WardrobeProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(wardrobeReducer, {
     garments: INITIAL_WARDROBE_GARMENTS,
+    savedOutfitIds: [],
+    outfitFeedback: {},
   });
 
   const value = useMemo<WardrobeContextValue>(() => {
@@ -149,11 +190,21 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       categoryCounts: counts,
       wardrobeStats,
       recentGarments,
+      savedOutfitIds: state.savedOutfitIds,
+      outfitFeedback: state.outfitFeedback,
       addGarment: (payload) => dispatch({ type: "ADD_GARMENT", payload }),
       updateGarment: (payload) => dispatch({ type: "UPDATE_GARMENT", payload }),
-      removeGarment: (id) => dispatch({ type: "REMOVE_GARMENT", payload: { id } }),
+      removeGarment: (id) =>
+        dispatch({ type: "REMOVE_GARMENT", payload: { id } }),
+      toggleSaveOutfit: (outfitId) =>
+        dispatch({ type: "TOGGLE_SAVE_OUTFIT", payload: { outfitId } }),
+      setOutfitFeedback: (outfitId, feedback) =>
+        dispatch({
+          type: "SET_OUTFIT_FEEDBACK",
+          payload: { outfitId, feedback },
+        }),
     };
-  }, [state.garments]);
+  }, [state.garments, state.savedOutfitIds, state.outfitFeedback]);
 
   return (
     <WardrobeContext.Provider value={value}>
@@ -169,4 +220,3 @@ export function useWardrobe(): WardrobeContextValue {
   }
   return ctx;
 }
-

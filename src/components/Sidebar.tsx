@@ -20,8 +20,8 @@ const NAV_ITEMS: Array<{ key: NavKey; label: string; href: string; enabled: bool
   {
     key: "recommendations",
     label: "Recommendations",
-    href: "#recommendations",
-    enabled: false,
+    href: "/recommendations",
+    enabled: true,
   },
   { key: "saved", label: "Saved Outfits", href: "#saved", enabled: false },
   {

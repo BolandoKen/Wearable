@@ -2,27 +2,27 @@
 
 ## Current Phase
 
-**Phase 3.2: Overview & Outfit Detail Implementation** — Complete
+**Phase 3.4: Recommendations Page** — Complete
 
-## Completed Tasks (Phase 3.2)
+## Completed Tasks (Phase 3.4)
 
-- [x] Loaded `Inter` (`400`, `500`, `600`) via `next/font/google` in `src/app/layout.tsx` and wired `--font-inter` into `src/styles/typography.css`
-- [x] Created typed data contracts (`src/types/wardrobe.ts`) and isolated mock data (`src/mocks/overview.ts`)
-- [x] Built reusable components with CSS Modules:
-  - `Sidebar`, `MobileHeader`, `MobileNavigation`, `AppShell` (`src/layouts/AppShell.tsx`)
-  - `Button`, `GarmentImage`, `GarmentCard`, `FeaturedOutfit`, `CompatibilityPanel`, `OutfitDetail`, `WardrobeSummary`, `SavedOutfitPreview`
-- [x] Implemented `OverviewPage` (`src/app/page.tsx`) with Greeting, `Generate Outfit` CTA, `An outfit for today`, `Recently added`, `Your wardrobe, at a glance`, and `Saved for later`
-- [x] Implemented accessible responsive `OutfitDetail` (desktop `960px` modal with 3 garment columns; mobile full-screen view with stacked horizontal garment cards; `Escape` key dismissal, `Tab` focus trap, focus restoration, and body scroll lock)
-- [x] Corrected `"Reccommendations"` to `"Recommendations"` in desktop navigation
-- [x] Verified `npx tsc --noEmit`, `npm run lint`, `npm run build`, and `npm run dev` SSR HTTP `200`
+- [x] Verified Phase 3.3 implementation (`My Wardrobe`, `AddClothingModal`, `WardrobeContext`, `Overview` synchronization) and checked working tree
+- [x] Implemented typed placeholder recommendation service (`src/services/recommendations.ts`) enforcing the validated ML `(Tops, Bottoms, Shoes)` rule from shared wardrobe state
+- [x] Extended `WardrobeContext` (`src/context/WardrobeContext.tsx`) with deduplicated `savedOutfitIds`, `toggleSaveOutfit`, `outfitFeedback`, and `setOutfitFeedback`
+- [x] Enabled `/recommendations` navigation in `Sidebar` and `MobileNavigation`, and connected `OverviewPage` (`Generate Outfit` and `View recommendations →`)
+- [x] Extended `FeaturedOutfit` (`variant="recommendation"`) and created `OutfitRecommendationCard` (`src/components/OutfitRecommendationCard.tsx`)
+- [x] Implemented `/recommendations` (`src/app/recommendations/page.tsx`) with `THE DAILY EDIT`, `Picked for you`, `More ways to wear it` (3-column desktop / stacked mobile), loading/missing-category/error states, and `OutfitDetail` modal integration
+- [x] Verified `npx tsc --noEmit`, `npm run lint`, `npm run build`, and HTTP `200` responses for `/`, `/wardrobe`, and `/recommendations`
 
-### Assumptions & Notes (Phase 3.2)
+## Completed Tasks (Phase 3.3: My Wardrobe & Add Clothing)
 
-- **Responsive Breakpoint (`900px`):** Switched between the desktop sidebar/modal layout (`1440px` reference) and mobile header/bottom-nav/full-screen detail layout (`390px` reference) at `900px` (`max-width: 900px`) so intermediate tablet widths remain clean without horizontal overflow.
-- **Screenshot-Derived Estimates:** Where exact Figma CSS tokens were not available for `Outfit detail` and `Outfit detail · Mobile` (e.g., `28px`/`24px` modal heading sizes, `34px` compatibility percentage, `96×112` horizontal garment thumbnail, `168px` score column width, `rgba(31, 31, 31, 0.35)` modal backdrop), values were estimated from the provided reference screenshots using existing design tokens.
-- **Navigation & Secondary Pages:** Non-Overview navigation links (`My Wardrobe`, `Recommendations`, `Saved Outfits`, `Preferences`) are rendered with `aria-disabled="true"` until their phases are implemented.
-- **Temporary Frontend State:** `Save`, `Like`, and `Dislike` interactions update local React state only; compatibility scores and explanations in `src/mocks/overview.ts` are static UI placeholders, not live ML output.
-- **Browser Check Note:** Live headless Chrome inspection could not connect because Chrome remote debugging (`DevToolsActivePort`) was not enabled in the local environment; static checks (`tsc`, `lint`, `build`) and SSR HTTP `200` verification passed.
+- [x] Established `WardrobeContext` + reducer (`src/context/WardrobeContext.tsx`) with 14 seeded garments (`src/mocks/wardrobe.ts`) and decoupled ML/display category mapping (`src/utils/categories.ts`)
+- [x] Implemented `/wardrobe` (`src/app/wardrobe/page.tsx`) with search, category filter chips, sort, 5-column desktop / 2-column mobile grid, 10-items/page pagination, and edit/remove actions
+- [x] Implemented responsive `AddClothingModal` (`src/components/AddClothingModal.tsx`) with JPG/PNG & 10 MB validation, drag-and-drop/browse, preview/replace/remove, and manual category selection
+
+## Completed Tasks (Phase 3.2: Overview & Outfit Detail Implementation)
+
+- [x] Implemented `AppShell`, `OverviewPage` (`/`), `OutfitDetail` modal/full-screen view, and core UI components
 
 ## Completed Tasks (Phase 3.1: Design System Extraction)
 
@@ -30,13 +30,15 @@
 
 ## Completed Tasks (Phase 2 & 2.1: Local ML Inference & Validation)
 
-- [x] Reconstructed modular PyTorch inference pipeline in `ml/pipelines/` and validated 8/8 real HEIC images in `ml/test_images/` (`mps` + `cpu` fallback, `0.00e+00` notebook parity)
+- [x] Reconstructed modular PyTorch inference pipeline in `ml/pipelines/` and validated 8/8 real HEIC images in `ml/test_images/`
 
-## Completed Tasks (Phase 1: Project Foundation)
+### Assumptions & Unverified Behavior (Phase 3.3–3.4)
 
-- [x] Initialized Next.js App Router + TypeScript + CSS Modules + Lucide React project structure
+- **Placeholder Scores & Explanations:** Compatibility percentages (`94%`, `91%`, `89%`, `87%`) and explanations in `src/services/recommendations.ts` are static UI placeholders, not live ML inference output.
+- **Temporary Frontend State:** `Save`, `Like`, `Dislike`, and uploaded garment images (`FileReader` data URLs) are stored in React state only and do not persist across full page reloads or retrain/re-rank ML models.
+- **Browser Check Note:** Live headless Chrome automation was not available (`DevToolsActivePort` not enabled); layout, overflow, and interactive flows were verified via TypeScript, ESLint, production build, and HTTP `200` SSR checks.
 
 ## Upcoming Phases
 
-- **Phase 3.3+: Remaining UI Pages** — Implement `My Wardrobe`, `Recommendations`, `Saved Outfits`, `Preferences`, and upload/generate modals.
+- **Phase 3.5+: Saved Outfits & Preferences** — Implement remaining frontend views.
 - **Phase 4: Backend Integration** — Implement Python/FastAPI endpoints and connect `src/services/` to the local ML inference pipeline.

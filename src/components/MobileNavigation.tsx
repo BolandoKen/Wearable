@@ -31,8 +31,8 @@ const MOBILE_NAV_ITEMS: Array<{
     {
       key: "recommendations",
       label: "For you",
-      href: "#recommendations",
-      enabled: false,
+      href: "/recommendations",
+      enabled: true,
       Icon: Sparkles,
     },
     { key: "saved", label: "Saved", href: "#saved", enabled: false, Icon: Bookmark },

@@ -1,4 +1,4 @@
-import type { Outfit } from "@/types/wardrobe";
+import type { FeedbackState, Outfit } from "@/types/wardrobe";
 import { Button } from "@/components/Button";
 import { GarmentImage } from "@/components/GarmentImage";
 import styles from "./FeaturedOutfit.module.css";
@@ -6,49 +6,113 @@ import styles from "./FeaturedOutfit.module.css";
 export interface FeaturedOutfitProps {
   outfit: Outfit;
   isSaved: boolean;
+  variant?: "overview" | "recommendation";
+  feedback?: FeedbackState;
   onViewOutfit: () => void;
   onToggleSave: () => void;
+  onFeedbackChange?: (next: FeedbackState) => void;
 }
 
 export function FeaturedOutfit({
   outfit,
   isSaved,
+  variant = "overview",
+  feedback = null,
   onViewOutfit,
   onToggleSave,
+  onFeedbackChange,
 }: FeaturedOutfitProps) {
+  const isRecommendation = variant === "recommendation";
+
   return (
     <article className={styles.card}>
       <div className={styles.composition}>
         {outfit.garments.map((garment) => (
-          <GarmentImage
-            key={garment.id}
-            label={garment.placeholderLabel}
-            className={styles.garmentSlot}
-          />
+          <div key={garment.id} className={styles.garmentColumn}>
+            <GarmentImage
+              label={garment.placeholderLabel}
+              imageUrl={garment.imageUrl}
+              alt={garment.name}
+              className={styles.garmentSlot}
+            />
+            {isRecommendation && (
+              <p className={styles.garmentName}>{garment.name}</p>
+            )}
+          </div>
         ))}
       </div>
 
       <div className={styles.details}>
         <p className={styles.eyebrow}>{outfit.editorialTag}</p>
         <h3 className={styles.title}>{outfit.title}</h3>
-        <p className={styles.description}>{outfit.description}</p>
-        <p className={styles.compatibility}>
-          {outfit.compatibilityPercent}% compatible
-        </p>
+        {isRecommendation ? (
+          <>
+            <p className={styles.compatibility}>
+              {outfit.compatibilityPercent}% compatible
+            </p>
+            <p className={styles.description}>{outfit.description}</p>
+          </>
+        ) : (
+          <>
+            <p className={styles.description}>{outfit.description}</p>
+            <p className={styles.compatibility}>
+              {outfit.compatibilityPercent}% compatible
+            </p>
+          </>
+        )}
 
-        <div className={styles.actions}>
-          <Button variant="secondary" onClick={onViewOutfit}>
-            View outfit
-          </Button>
-          <Button
-            variant="secondary"
-            selected={isSaved}
-            aria-pressed={isSaved}
-            onClick={onToggleSave}
-          >
-            {isSaved ? "Saved" : "Save"}
-          </Button>
-        </div>
+        {isRecommendation ? (
+          <div className={styles.recommendationActions}>
+            <div className={styles.actionRow}>
+              <Button
+                variant="primary"
+                aria-pressed={isSaved}
+                onClick={onToggleSave}
+              >
+                {isSaved ? "Saved" : "Save outfit"}
+              </Button>
+              <Button variant="secondary" onClick={onViewOutfit}>
+                View details
+              </Button>
+            </div>
+            <div className={styles.actionRow}>
+              <Button
+                variant="secondary"
+                selected={feedback === "like"}
+                aria-pressed={feedback === "like"}
+                onClick={() =>
+                  onFeedbackChange?.(feedback === "like" ? null : "like")
+                }
+              >
+                Like
+              </Button>
+              <Button
+                variant="secondary"
+                selected={feedback === "dislike"}
+                aria-pressed={feedback === "dislike"}
+                onClick={() =>
+                  onFeedbackChange?.(feedback === "dislike" ? null : "dislike")
+                }
+              >
+                Dislike
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className={styles.actions}>
+            <Button variant="secondary" onClick={onViewOutfit}>
+              View outfit
+            </Button>
+            <Button
+              variant="secondary"
+              selected={isSaved}
+              aria-pressed={isSaved}
+              onClick={onToggleSave}
+            >
+              {isSaved ? "Saved" : "Save"}
+            </Button>
+          </div>
+        )}
       </div>
     </article>
   );

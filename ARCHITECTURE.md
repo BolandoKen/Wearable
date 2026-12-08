@@ -36,17 +36,20 @@ Wearable/
 │   ├── app/                  # Next.js App Router entrypoints
 │   │   ├── globals.css
 │   │   ├── layout.tsx
-│   │   └── page.tsx
-│   ├── components/           # Reusable UI components
+│   │   ├── page.tsx          # Overview page (/)
+│   │   ├── recommendations/  # Recommendations page (/recommendations)
+│   │   └── wardrobe/         # My Wardrobe page (/wardrobe)
+│   ├── components/           # Reusable UI components & CSS Modules
+│   ├── context/              # Shared React Context + reducer state (WardrobeContext)
 │   ├── hooks/                # Custom React hooks
-│   ├── layouts/              # Page and section layout wrappers
+│   ├── layouts/              # Page and section layout wrappers (AppShell)
 │   ├── mocks/                # Mock wardrobe and outfit data
-│   ├── services/             # API client layer for FastAPI endpoints
+│   ├── services/             # API client / placeholder service layer (recommendations.ts)
 │   ├── styles/               # Global design tokens and typography
 │   │   ├── tokens.css
 │   │   └── typography.css
 │   ├── types/                # Shared TypeScript types
-│   └── utils/                # Pure utility functions
+│   └── utils/                # Pure utility functions (category mappings)
 ├── AGENTS.md
 ├── ARCHITECTURE.md
 ├── PROGRESS.md

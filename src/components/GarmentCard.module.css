@@ -19,7 +19,7 @@
 
 .imageVertical {
   width: 100%;
-  height: 144px;
+  aspect-ratio: 4 / 5;
 }
 
 .imageWardrobe {

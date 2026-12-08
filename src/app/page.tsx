@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/Button";
 import { FeaturedOutfit } from "@/components/FeaturedOutfit";
@@ -15,14 +16,22 @@ import {
   MOCK_SAVED_OUTFIT_PREVIEW,
   MOCK_USER_PROFILE,
 } from "@/mocks/overview";
-import type { FeedbackState } from "@/types/wardrobe";
 import styles from "./page.module.css";
 
 export default function OverviewPage() {
-  const { recentGarments, wardrobeStats } = useWardrobe();
+  const router = useRouter();
+  const {
+    recentGarments,
+    wardrobeStats,
+    savedOutfitIds,
+    outfitFeedback,
+    toggleSaveOutfit,
+    setOutfitFeedback,
+  } = useWardrobe();
   const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const [isFeaturedSaved, setIsFeaturedSaved] = useState(false);
-  const [feedback, setFeedback] = useState<FeedbackState>(null);
+
+  const isFeaturedSaved = savedOutfitIds.includes(MOCK_FEATURED_OUTFIT.id);
+  const featuredFeedback = outfitFeedback[MOCK_FEATURED_OUTFIT.id] ?? null;
 
   return (
     <AppShell
@@ -44,7 +53,7 @@ export default function OverviewPage() {
           <Button
             variant="primary"
             className={styles.generateButton}
-            onClick={() => setIsDetailOpen(true)}
+            onClick={() => router.push("/recommendations")}
           >
             Generate Outfit
           </Button>
@@ -56,21 +65,27 @@ export default function OverviewPage() {
           <h2 id="today-outfit-heading" className={styles.sectionTitle}>
             An outfit for today
           </h2>
-          <span className={`${styles.sectionLink} ${styles.desktopLink}`}>
+          <Link
+            href="/recommendations"
+            className={`${styles.sectionLink} ${styles.desktopLink}`}
+          >
             View recommendations →
-          </span>
+          </Link>
         </div>
 
         <FeaturedOutfit
           outfit={MOCK_FEATURED_OUTFIT}
           isSaved={isFeaturedSaved}
           onViewOutfit={() => setIsDetailOpen(true)}
-          onToggleSave={() => setIsFeaturedSaved((prev) => !prev)}
+          onToggleSave={() => toggleSaveOutfit(MOCK_FEATURED_OUTFIT.id)}
         />
 
-        <span className={`${styles.sectionLink} ${styles.mobileLink}`}>
+        <Link
+          href="/recommendations"
+          className={`${styles.sectionLink} ${styles.mobileLink}`}
+        >
           View recommendations →
-        </span>
+        </Link>
       </section>
 
       <section className={styles.section} aria-labelledby="recent-added-heading">
@@ -104,7 +119,7 @@ export default function OverviewPage() {
         <WardrobeSummary stats={wardrobeStats} />
         <SavedOutfitPreview
           summary={MOCK_SAVED_OUTFIT_PREVIEW}
-          savedCountOffset={isFeaturedSaved ? 1 : 0}
+          savedCountOffset={savedOutfitIds.length}
         />
       </div>
 
@@ -112,10 +127,12 @@ export default function OverviewPage() {
         outfit={MOCK_FEATURED_OUTFIT}
         isOpen={isDetailOpen}
         isSaved={isFeaturedSaved}
-        feedback={feedback}
+        feedback={featuredFeedback}
         onClose={() => setIsDetailOpen(false)}
-        onToggleSave={() => setIsFeaturedSaved((prev) => !prev)}
-        onFeedbackChange={setFeedback}
+        onToggleSave={() => toggleSaveOutfit(MOCK_FEATURED_OUTFIT.id)}
+        onFeedbackChange={(next) =>
+          setOutfitFeedback(MOCK_FEATURED_OUTFIT.id, next)
+        }
       />
     </AppShell>
   );

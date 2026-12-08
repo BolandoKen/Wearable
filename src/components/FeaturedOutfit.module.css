@@ -15,9 +15,23 @@
   flex-shrink: 0;
 }
 
+.garmentColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 .garmentSlot {
   width: 100%;
   height: 224px;
+}
+
+.garmentName {
+  color: var(--color-text-emphasis);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-default);
 }
 
 .details {
@@ -62,6 +76,18 @@
   margin-top: auto;
 }
 
+.recommendationActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: auto;
+}
+
+.actionRow {
+  display: flex;
+  gap: var(--space-3);
+}
+
 @media (max-width: 1200px) {
   .composition {
     width: 54%;
@@ -85,6 +111,10 @@
     aspect-ratio: 100 / 128;
   }
 
+  .garmentName {
+    font-size: var(--text-caption);
+  }
+
   .details {
     gap: var(--space-3);
   }
@@ -93,7 +123,8 @@
     font-size: var(--text-xl);
   }
 
-  .actions {
+  .actions,
+  .actionRow {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--space-2);
