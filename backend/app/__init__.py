@@ -1,0 +1,1 @@
+"""Wearable FastAPI application package."""

@@ -8,9 +8,22 @@ Wearable is structured as a modular web application with a Next.js (App Router) 
 
 ```text
 Wearable/
-├── backend/                  # Future Python + FastAPI backend service
+├── backend/                  # Python + FastAPI + SQLite/Alembic backend
+│   ├── alembic/              # Database migrations
+│   ├── alembic.ini
 │   ├── app/
-│   ├── tests/
+│   │   ├── core/             # Settings (pydantic-settings)
+│   │   ├── db/               # SQLAlchemy base & session (PRAGMA foreign_keys=ON)
+│   │   ├── models/           # ORM models (garments, outfits, feedback, prefs)
+│   │   ├── repositories/     # Reserved for Phase 4.2 data access
+│   │   ├── routers/          # FastAPI routers (health)
+│   │   ├── schemas/          # Pydantic schemas
+│   │   ├── services/         # Local image storage service
+│   │   └── main.py           # FastAPI app entrypoint
+│   ├── data/                 # Runtime SQLite DB (gitignored)
+│   ├── storage/images/       # Local garment images (gitignored)
+│   ├── tests/                # Pytest suite (isolated test DB)
+│   ├── requirements.txt
 │   └── README.md
 ├── ml/                       # PyTorch ML models and local inference pipeline
 │   ├── __init__.py
@@ -53,6 +66,7 @@ Wearable/
 │   ├── types/                # Shared TypeScript types
 │   └── utils/                # Pure utility functions (category mappings)
 ├── docs/
+│   ├── DATABASE_SCHEMA.md    # SQLite schema, ERD & local storage design
 │   ├── DESIGN_SYSTEM.md      # Extracted Figma design tokens & component inventory
 │   └── FRONTEND_AUDIT.md     # Phase 3.7 audit report & Phase 4 API contracts
 ├── AGENTS.md

@@ -2,31 +2,26 @@
 
 ## Current Phase
 
-**Phase 3.7: Frontend Audit & Stabilization** — Complete (Frontend Baseline Ready for Phase 4)
+**Phase 4.1: Backend Architecture & Database Foundation** — Complete
 
-## Completed Tasks (Phase 3.7)
+## Completed Tasks (Phase 4.1)
 
-- [x] Audited `src/` architecture, TypeScript contracts, CSS tokens, and cross-page state flows
-- [x] Removed unused exports (`MOCK_SAVED_OUTFIT_PREVIEW`, `SavedOutfitSummary`) and centralized repeated CSS hex values into `src/styles/tokens.css`
-- [x] Fixed live garment resolution on Overview (`src/app/page.tsx`) and removed stale `generatedResult` override on `/recommendations` (`src/app/recommendations/page.tsx`)
-- [x] Executed live headless Chromium audit via Playwright across all 5 routes (`/`, `/wardrobe`, `/recommendations`, `/saved-outfits`, `/preferences`) and 5 viewports (`390px`, `768px`, `900px`, `1024px`, `1440px`) with zero horizontal overflow, zero console errors, and all 8 cross-page interactive flows passing
-- [x] Documented audit findings, limitations, and Phase 4 FastAPI endpoint contracts in `docs/FRONTEND_AUDIT.md`
-- [x] Verified `npx tsc --noEmit`, `npm run lint`, and `npm run build` pass with zero errors
+- [x] Installed FastAPI, Uvicorn, SQLAlchemy 2.0, Alembic, Pydantic Settings, python-multipart, pytest, and httpx in `.venv/` and recorded in `backend/requirements.txt`
+- [x] Established modular `backend/app/` structure (`core/`, `db/`, `models/`, `schemas/`, `routers/`, `services/`, `repositories/`, `main.py`) with environment-variable configuration (`backend/.env.example`)
+- [x] Implemented SQLAlchemy ORM models (`garments`, `garment_embeddings`, `outfits`, `outfit_items`, `saved_outfits`, `outfit_feedback`, `user_preferences`) with SQLite `PRAGMA foreign_keys=ON`, binary float32 embedding storage & hash/encoder invalidation, stable `combination_key`, separate ML scores, and `ON DELETE SET NULL` snapshot preservation
+- [x] Configured Alembic and generated/verified initial migration (`4ded080df9fc_initial_schema.py`)
+- [x] Implemented `LocalImageStorage` (`backend/app/services/storage.py`) with UUID filenames, relative path storage, and path-traversal protection
+- [x] Implemented FastAPI foundation with local frontend CORS and `GET /health` + `GET /api/v1/health` (without loading ML models)
+- [x] Verified `10/10` pytest tests, live `uvicorn` HTTP health endpoints, `.gitignore` exclusions for `backend/data/*.db*` and `backend/storage/images/*`, and frontend `tsc`/`lint`/`build` checks
+- [x] Created `backend/README.md` and `docs/DATABASE_SCHEMA.md`; updated `README.md`, `ARCHITECTURE.md`, and `.gitignore`
 
-## Completed Frontend Phases (3.1–3.6)
+## Completed Frontend & ML Phases
 
-- [x] **Phase 3.1:** Design system tokens (`tokens.css`, `typography.css`, `globals.css`) and `docs/DESIGN_SYSTEM.md`
-- [x] **Phase 3.2:** Shared `AppShell`, `Overview` (`/`), and accessible `OutfitDetail` modal/full-screen view
-- [x] **Phase 3.3:** `My Wardrobe` (`/wardrobe`), `AddClothingModal`, and `WardrobeContext` + reducer
-- [x] **Phase 3.4:** `Recommendations` (`/recommendations`), `OutfitRecommendationCard`, and placeholder service (`src/services/recommendations.ts`)
-- [x] **Phase 3.5:** `Saved Outfits` (`/saved-outfits`), `SavedOutfitCard`, `SavedOutfitsEmptyState`, and `SavedOutfitPreview` sync
-- [x] **Phase 3.6:** `Preferences` (`/preferences`), draft style/color chips, `Previously liked`, and `Reset learned preferences` confirmation dialog
-
-## Completed ML Phases (1–2.1)
-
-- [x] **Phase 1:** Next.js App Router + TypeScript + CSS Modules + Lucide React foundation
-- [x] **Phase 2 & 2.1:** Modular PyTorch inference pipeline (`ml/pipelines/`) validated on 8/8 real HEIC images (`mps` + `cpu` fallback, `0.00e+00` notebook parity)
+- [x] **Phase 3.1–3.7:** Design system extraction, all 5 Next.js routes (`/`, `/wardrobe`, `/recommendations`, `/saved-outfits`, `/preferences`), and Playwright browser audit
+- [x] **Phase 2 & 2.1:** Modular PyTorch inference pipeline (`ml/pipelines/`) validated on 8/8 real HEIC images
+- [x] **Phase 1:** Next.js App Router + TypeScript + CSS Modules + Lucide React project foundation
 
 ## Upcoming Phases
 
-- **Phase 4: Backend Integration** — Implement Python/FastAPI endpoints and connect `src/services/` to the local ML inference pipeline.
+- **Phase 4.2:** Garment upload, ViT classification, and wardrobe CRUD endpoints
+- **Phase 4.3:** Outfit generation/ranking, saved outfits, feedback, preferences endpoints, and frontend API integration

@@ -79,3 +79,8 @@ __pycache__/
 ml/datasets/
 ml/embeddings/
 ml/checkpoints/
+
+# Backend runtime database and uploaded images
+backend/data/*.db*
+backend/storage/images/*
+!backend/storage/images/.gitkeep

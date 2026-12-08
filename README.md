@@ -44,8 +44,22 @@ Wearable is an AI-powered digital wardrobe and outfit recommendation web applica
    npm run build
    ```
 
+## Backend & ML Setup
+
+The Python backend and ML pipeline share `.venv/`:
+
+```bash
+.venv/bin/alembic -c backend/alembic.ini upgrade head
+.venv/bin/uvicorn backend.app.main:app --reload --port 8000
+```
+
+See [backend/README.md](./backend/README.md) and [ml/README.md](./ml/README.md) for details.
+
 ## Project Documentation
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — Directory structure and architectural decisions
 - [AGENTS.md](./AGENTS.md) — Development conventions and coding-agent guidelines
 - [PROGRESS.md](./PROGRESS.md) — Phase tracking, completed tasks, and upcoming work
+- [docs/DATABASE_SCHEMA.md](./docs/DATABASE_SCHEMA.md) — SQLite schema, ERD, and storage design
+- [docs/DESIGN_SYSTEM.md](./docs/DESIGN_SYSTEM.md) — Extracted Figma design tokens
+- [docs/FRONTEND_AUDIT.md](./docs/FRONTEND_AUDIT.md) — Phase 3.7 audit report & API contracts
