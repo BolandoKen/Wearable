@@ -1,0 +1,317 @@
+.pageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.headingGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.eyebrow {
+  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-default);
+}
+
+.headline {
+  color: var(--color-text-primary);
+  font-size: var(--text-display);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-default);
+}
+
+.subheadline {
+  color: var(--color-text-subtle);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-default);
+}
+
+.desktopSaveAction {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+
+.unsavedHint,
+.savedHint {
+  color: var(--color-text-subtle);
+  font-size: var(--text-sm);
+}
+
+.preferencesGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.prefCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: var(--border-width-thin) solid var(--color-border-card);
+  background-color: var(--color-bg-canvas);
+}
+
+.cardTitle {
+  color: var(--color-text-primary);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-default);
+}
+
+.cardSubtitle {
+  color: var(--color-text-subtle);
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-default);
+}
+
+.chipGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 var(--space-4);
+  border: var(--border-width-thin) solid var(--color-border-secondary-btn);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-canvas);
+  color: var(--color-text-emphasis);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-default);
+  white-space: nowrap;
+}
+
+.chip:hover {
+  background-color: var(--color-bg-sidebar);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--color-brand-olive-grey);
+  outline-offset: 2px;
+}
+
+.chipSelected {
+  background-color: var(--color-brand-olive-grey);
+  border-color: var(--color-border-primary-btn);
+  color: var(--color-text-on-brand);
+  font-weight: var(--font-weight-medium);
+}
+
+.chipSelected:hover {
+  background-color: #33291f;
+}
+
+.cardHelper {
+  margin-top: auto;
+  color: var(--color-text-subtle);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-default);
+}
+
+.likedSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.sectionTitle {
+  color: var(--color-text-primary);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-default);
+}
+
+.sectionMeta {
+  color: var(--color-text-subtle);
+  font-size: var(--text-md);
+}
+
+.likedGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.emptyLiked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  border: var(--border-width-thin) solid var(--color-border-card);
+  background-color: var(--color-bg-sidebar);
+}
+
+.emptyTitle {
+  color: var(--color-text-primary);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-medium);
+}
+
+.emptySubtitle {
+  color: var(--color-text-subtle);
+  font-size: var(--text-sm);
+}
+
+.resetPanel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-6);
+  border: var(--border-width-thin) solid var(--color-border-card);
+  background-color: var(--color-bg-canvas);
+}
+
+.resetCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.resetButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.footerNote {
+  color: var(--color-text-subtle);
+  font-size: var(--text-sm);
+  line-height: var(--leading-default);
+}
+
+.mobileSaveAction {
+  display: none;
+}
+
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background-color: rgba(31, 31, 31, 0.35);
+}
+
+.modalDialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(460px, 100%);
+  padding: var(--space-6);
+  background-color: var(--color-bg-canvas);
+  border: var(--border-width-thin) solid var(--color-border-card);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.modalTitle {
+  color: var(--color-text-primary);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-medium);
+}
+
+.modalClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-text-emphasis);
+}
+
+.modalBody {
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  line-height: var(--leading-default);
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 1120px) {
+  .likedGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .headline {
+    font-size: 28px;
+  }
+
+  .desktopSaveAction {
+    display: none;
+  }
+
+  .preferencesGrid {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
+  .prefCard {
+    padding: 17px;
+  }
+
+  .sectionHeader {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+
+  .likedGrid {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
+  .resetPanel {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 17px;
+    gap: var(--space-4);
+  }
+
+  .resetButton {
+    width: 100%;
+  }
+
+  .mobileSaveAction {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+}

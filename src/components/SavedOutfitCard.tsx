@@ -1,23 +1,35 @@
-import type { SavedOutfit } from "@/types/wardrobe";
+import type { Outfit, SavedOutfit } from "@/types/wardrobe";
 import { Button } from "@/components/Button";
 import { GarmentImage } from "@/components/GarmentImage";
 import styles from "./SavedOutfitCard.module.css";
 
 export interface SavedOutfitCardProps {
-  savedOutfit: SavedOutfit;
+  savedOutfit?: SavedOutfit;
+  outfit?: Outfit;
+  metaLabel?: string;
+  actionLabel?: string;
+  mobileLayout?: "split" | "stacked-action";
   onViewOutfit: () => void;
   onRemove: () => void;
 }
 
 export function SavedOutfitCard({
   savedOutfit,
+  outfit: directOutfit,
+  metaLabel,
+  actionLabel = "Remove",
+  mobileLayout = "split",
   onViewOutfit,
   onRemove,
 }: SavedOutfitCardProps) {
-  const { outfit } = savedOutfit;
-  const countLabel = `${outfit.garments.length} ${
-    outfit.garments.length === 1 ? "garment" : "garments"
-  }`;
+  const outfit = directOutfit ?? savedOutfit?.outfit;
+  if (!outfit) return null;
+
+  const resolvedMetaLabel =
+    metaLabel ??
+    `${outfit.garments.length} ${
+      outfit.garments.length === 1 ? "garment" : "garments"
+    }`;
 
   return (
     <article className={styles.card}>
@@ -37,7 +49,7 @@ export function SavedOutfitCard({
 
       <div className={styles.desktopFooter}>
         <div className={styles.desktopMeta}>
-          <span className={styles.countText}>{countLabel}</span>
+          <span className={styles.countText}>{resolvedMetaLabel}</span>
           <span aria-hidden="true">·</span>
           <button
             type="button"
@@ -52,20 +64,40 @@ export function SavedOutfitCard({
           className={styles.removeTextAction}
           onClick={onRemove}
         >
-          Remove
+          {actionLabel}
         </button>
       </div>
 
-      <p className={styles.mobileCount}>{countLabel}</p>
-
-      <div className={styles.mobileActions}>
-        <Button variant="secondary" onClick={onViewOutfit}>
-          View outfit
-        </Button>
-        <Button variant="secondary" onClick={onRemove}>
-          Remove
-        </Button>
-      </div>
+      {mobileLayout === "stacked-action" ? (
+        <div className={styles.mobileStacked}>
+          <div className={styles.desktopMeta}>
+            <span className={styles.countText}>{resolvedMetaLabel}</span>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              className={styles.textAction}
+              onClick={onViewOutfit}
+            >
+              View outfit →
+            </button>
+          </div>
+          <Button variant="secondary" fullWidth onClick={onRemove}>
+            {actionLabel}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <p className={styles.mobileCount}>{resolvedMetaLabel}</p>
+          <div className={styles.mobileActions}>
+            <Button variant="secondary" onClick={onViewOutfit}>
+              View outfit
+            </Button>
+            <Button variant="secondary" onClick={onRemove}>
+              {actionLabel}
+            </Button>
+          </div>
+        </>
+      )}
     </article>
   );
 }

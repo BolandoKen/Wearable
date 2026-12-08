@@ -2,21 +2,23 @@
 
 ## Current Phase
 
-**Phase 3.5: Saved Outfits** — Complete
+**Phase 3.6: Preferences** — Complete (Frontend UI Foundation Complete)
 
-## Completed Tasks (Phase 3.5)
+## Completed Tasks (Phase 3.6)
 
-- [x] Extended `WardrobeContext` (`src/context/WardrobeContext.tsx`) with persistent-in-session `savedOutfits` snapshots (`SavedOutfit` with `savedAt` timestamp, deduplicated `savedOutfitIds`, `toggleSaveOutfit`, `removeSavedOutfit`) and graceful fallback when a referenced wardrobe garment is removed
-- [x] Seeded `src/mocks/savedOutfits.ts` (7 initial `(Tops, Bottoms, Shoes)` outfits referencing `INITIAL_WARDROBE_GARMENTS`) and standardized canonical outfit IDs (`outfit-<top>-<bottom>-<shoe>`) across Overview and Recommendations
-- [x] Built `SavedOutfitCard` (`src/components/SavedOutfitCard.tsx`) and `SavedOutfitsEmptyState` (`src/components/SavedOutfitsEmptyState.tsx`)
-- [x] Updated `SavedOutfitPreview` (`src/components/SavedOutfitPreview.tsx`) on Overview to dynamically reflect the latest saved outfit, count, and link to `/saved-outfits`
-- [x] Enabled `/saved-outfits` navigation in `Sidebar` and `MobileNavigation`
-- [x] Implemented `/saved-outfits` (`src/app/saved-outfits/page.tsx`) with `YOUR PERSONAL ROTATION` header, `Explore recommendations` link, dynamic count, sort (`recent`, `oldest`, `name-asc`), 3-column desktop / 1-column mobile grid, batches-of-6 `View more ↓`, `OutfitDetail` integration, and empty state
-- [x] Verified `npx tsc --noEmit`, `npm run lint`, `npm run build`, and HTTP `200` responses for `/`, `/wardrobe`, `/recommendations`, and `/saved-outfits`
+- [x] Extended `src/types/wardrobe.ts` and `WardrobeContext.tsx` with `UserPreferences` (`StylePreference[]`, `ColorPreference[]`), `likedOutfits` snapshots synchronized with `outfitFeedback`, `updatePreferences`, and `resetFeedbackHistory`
+- [x] Extended `SavedOutfitCard` (`src/components/SavedOutfitCard.tsx`) to support both Saved Outfits and Previously Liked cards without duplicating card markup
+- [x] Enabled `/preferences` navigation in `Sidebar`, `MobileNavigation`, and `MobileHeader`
+- [x] Implemented `/preferences` (`src/app/preferences/page.tsx`) with `MAKE IT YOURS` header, draft style/color chip selection (`Check` icon on selected, neutral styling without colored swatches, wireframe annotation removed), `Save preferences` confirmation + unsaved-change indicator, `Previously liked` 3-column/1-column grid with `OutfitDetail` and `Unlike`, `Start with a clean slate` confirmation dialog (clearing feedback history while preserving garments, saved outfits, and style/color selections), and accurate non-misleading copy
+- [x] Verified `npx tsc --noEmit`, `npm run lint`, `npm run build`, and HTTP `200` responses across all 5 routes (`/`, `/wardrobe`, `/recommendations`, `/saved-outfits`, `/preferences`)
+
+## Completed Tasks (Phase 3.5: Saved Outfits)
+
+- [x] Implemented `/saved-outfits`, `SavedOutfitCard`, `SavedOutfitsEmptyState`, `SavedOutfit` snapshots, and Overview `SavedOutfitPreview` synchronization
 
 ## Completed Tasks (Phase 3.4: Recommendations Page)
 
-- [x] Implemented `/recommendations` (`src/app/recommendations/page.tsx`), `OutfitRecommendationCard`, and placeholder service (`src/services/recommendations.ts`)
+- [x] Implemented `/recommendations`, `OutfitRecommendationCard`, and placeholder service (`src/services/recommendations.ts`)
 
 ## Completed Tasks (Phase 3.3: My Wardrobe & Add Clothing)
 
@@ -34,13 +36,11 @@
 
 - [x] Reconstructed modular PyTorch inference pipeline in `ml/pipelines/` and validated 8/8 real HEIC images in `ml/test_images/`
 
-### Assumptions, Limitations & Unverified Behavior (Phase 3.5)
+### Assumptions & Unverified Behavior (Phase 3.6)
 
-- **Seeded Saved Outfits:** Seeded 7 initial saved outfits in `src/mocks/savedOutfits.ts` (instead of hardcoding 8) so `View more ↓` (`Showing 6 of 7 outfits`) works immediately and saving the featured outfit adds the 8th.
-- **Session-Only State:** `savedOutfits`, `garments`, and `outfitFeedback` live in React Context state only and reset on full page reload until backend persistence is added in Phase 4.
-- **Browser Check Note:** Live headless Chrome automation was not available (`DevToolsActivePort` not enabled); interactive flows (save/remove sync across pages, sorting, View more, empty state, and removed-garment fallback) were verified via TypeScript, ESLint, production build, and HTTP `200` SSR checks.
+- **Frontend-Only Preferences:** `preferences`, `likedOutfits`, and `outfitFeedback` live in React Context state only and do not influence ML scoring or persist across full page reloads until Phase 4 (FastAPI + ML integration).
+- **Browser Check Note:** Live headless Chrome automation was not available (`DevToolsActivePort` not enabled); all 5 routes, TypeScript, ESLint, production build, and HTTP `200` SSR checks passed.
 
 ## Upcoming Phases
 
-- **Phase 3.6: Preferences** — Implement `/preferences` page.
 - **Phase 4: Backend Integration** — Implement Python/FastAPI endpoints and connect `src/services/` to the local ML inference pipeline.

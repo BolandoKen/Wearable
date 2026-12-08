@@ -45,8 +45,8 @@ const MOBILE_NAV_ITEMS: Array<{
     {
       key: "preferences",
       label: "Preferences",
-      href: "#preferences",
-      enabled: false,
+      href: "/preferences",
+      enabled: true,
       Icon: SlidersHorizontal,
     },
   ];

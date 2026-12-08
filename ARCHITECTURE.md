@@ -37,6 +37,7 @@ Wearable/
 │   │   ├── globals.css
 │   │   ├── layout.tsx
 │   │   ├── page.tsx          # Overview page (/)
+│   │   ├── preferences/      # Preferences page (/preferences)
 │   │   ├── recommendations/  # Recommendations page (/recommendations)
 │   │   ├── saved-outfits/    # Saved Outfits page (/saved-outfits)
 │   │   └── wardrobe/         # My Wardrobe page (/wardrobe)

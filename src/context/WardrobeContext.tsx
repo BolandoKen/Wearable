@@ -13,8 +13,10 @@ import type {
   FeedbackState,
   Garment,
   GarmentCategory,
+  LikedOutfit,
   Outfit,
   SavedOutfit,
+  UserPreferences,
   WardrobeStats,
 } from "@/types/wardrobe";
 import { DISPLAY_CATEGORIES, toMLCategory } from "@/utils/categories";
@@ -23,6 +25,8 @@ interface WardrobeState {
   garments: Garment[];
   savedOutfits: SavedOutfit[];
   outfitFeedback: Record<string, FeedbackState>;
+  likedOutfits: LikedOutfit[];
+  preferences: UserPreferences;
 }
 
 export interface AddGarmentInput {
@@ -51,8 +55,33 @@ type WardrobeAction =
   | { type: "REMOVE_SAVED_OUTFIT"; payload: { outfitId: string } }
   | {
       type: "SET_OUTFIT_FEEDBACK";
-      payload: { outfitId: string; feedback: FeedbackState };
-    };
+      payload: { outfitId: string; feedback: FeedbackState; outfit?: Outfit };
+    }
+  | { type: "UPDATE_PREFERENCES"; payload: UserPreferences }
+  | { type: "RESET_FEEDBACK_HISTORY" };
+
+const INITIAL_PREFERENCES: UserPreferences = {
+  styles: ["Minimal", "Casual"],
+  colors: ["Black", "White", "Gray", "Navy"],
+};
+
+function resolveOutfitGarments(
+  outfit: Outfit,
+  garmentMap: Map<string, Garment>
+): Outfit {
+  return {
+    ...outfit,
+    garments: outfit.garments.map((snapshot) => {
+      const live = garmentMap.get(snapshot.id);
+      if (live) return live;
+      return {
+        ...snapshot,
+        addedLabel: "Removed from wardrobe",
+        placeholderLabel: `${snapshot.category.toUpperCase()}\nREMOVED`,
+      };
+    }),
+  };
+}
 
 function wardrobeReducer(
   state: WardrobeState,
@@ -144,13 +173,54 @@ function wardrobeReducer(
     }
 
     case "SET_OUTFIT_FEEDBACK": {
-      const { outfitId, feedback } = action.payload;
+      const { outfitId, feedback, outfit } = action.payload;
+      let nextLikedOutfits = state.likedOutfits;
+
+      if (feedback === "like" && outfit) {
+        const alreadyLiked = state.likedOutfits.some(
+          (item) => item.id === outfitId
+        );
+        if (!alreadyLiked) {
+          nextLikedOutfits = [
+            {
+              id: outfitId,
+              likedAt: new Date().toISOString(),
+              outfit,
+            },
+            ...state.likedOutfits,
+          ];
+        }
+      } else {
+        nextLikedOutfits = state.likedOutfits.filter(
+          (item) => item.id !== outfitId
+        );
+      }
+
       return {
         ...state,
         outfitFeedback: {
           ...state.outfitFeedback,
           [outfitId]: feedback,
         },
+        likedOutfits: nextLikedOutfits,
+      };
+    }
+
+    case "UPDATE_PREFERENCES": {
+      return {
+        ...state,
+        preferences: {
+          styles: [...action.payload.styles],
+          colors: [...action.payload.colors],
+        },
+      };
+    }
+
+    case "RESET_FEEDBACK_HISTORY": {
+      return {
+        ...state,
+        outfitFeedback: {},
+        likedOutfits: [],
       };
     }
 
@@ -167,12 +237,20 @@ interface WardrobeContextValue {
   savedOutfits: SavedOutfit[];
   savedOutfitIds: string[];
   outfitFeedback: Record<string, FeedbackState>;
+  likedOutfits: LikedOutfit[];
+  preferences: UserPreferences;
   addGarment: (input: AddGarmentInput) => void;
   updateGarment: (input: UpdateGarmentInput) => void;
   removeGarment: (id: string) => void;
   toggleSaveOutfit: (outfitId: string, outfit?: Outfit) => void;
   removeSavedOutfit: (outfitId: string) => void;
-  setOutfitFeedback: (outfitId: string, feedback: FeedbackState) => void;
+  setOutfitFeedback: (
+    outfitId: string,
+    feedback: FeedbackState,
+    outfit?: Outfit
+  ) => void;
+  updatePreferences: (next: UserPreferences) => void;
+  resetFeedbackHistory: () => void;
 }
 
 const WardrobeContext = createContext<WardrobeContextValue | null>(null);
@@ -182,6 +260,8 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     garments: INITIAL_WARDROBE_GARMENTS,
     savedOutfits: INITIAL_SAVED_OUTFITS,
     outfitFeedback: {},
+    likedOutfits: [],
+    preferences: INITIAL_PREFERENCES,
   });
 
   const value = useMemo<WardrobeContextValue>(() => {
@@ -218,23 +298,17 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       )
       .slice(0, 4);
 
-    // Resolve saved outfit garments against live wardrobe state so edits
-    // propagate and removed garments fall back gracefully without breaking UI.
     const resolvedSavedOutfits: SavedOutfit[] = state.savedOutfits.map(
       (saved) => ({
         ...saved,
-        outfit: {
-          ...saved.outfit,
-          garments: saved.outfit.garments.map((snapshot) => {
-            const live = garmentMap.get(snapshot.id);
-            if (live) return live;
-            return {
-              ...snapshot,
-              addedLabel: "Removed from wardrobe",
-              placeholderLabel: `${snapshot.category.toUpperCase()}\nREMOVED`,
-            };
-          }),
-        },
+        outfit: resolveOutfitGarments(saved.outfit, garmentMap),
+      })
+    );
+
+    const resolvedLikedOutfits: LikedOutfit[] = state.likedOutfits.map(
+      (liked) => ({
+        ...liked,
+        outfit: resolveOutfitGarments(liked.outfit, garmentMap),
       })
     );
 
@@ -248,6 +322,8 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       savedOutfits: resolvedSavedOutfits,
       savedOutfitIds,
       outfitFeedback: state.outfitFeedback,
+      likedOutfits: resolvedLikedOutfits,
+      preferences: state.preferences,
       addGarment: (payload) => dispatch({ type: "ADD_GARMENT", payload }),
       updateGarment: (payload) => dispatch({ type: "UPDATE_GARMENT", payload }),
       removeGarment: (id) =>
@@ -259,13 +335,22 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         }),
       removeSavedOutfit: (outfitId) =>
         dispatch({ type: "REMOVE_SAVED_OUTFIT", payload: { outfitId } }),
-      setOutfitFeedback: (outfitId, feedback) =>
+      setOutfitFeedback: (outfitId, feedback, outfit) =>
         dispatch({
           type: "SET_OUTFIT_FEEDBACK",
-          payload: { outfitId, feedback },
+          payload: { outfitId, feedback, outfit },
         }),
+      updatePreferences: (payload) =>
+        dispatch({ type: "UPDATE_PREFERENCES", payload }),
+      resetFeedbackHistory: () => dispatch({ type: "RESET_FEEDBACK_HISTORY" }),
     };
-  }, [state.garments, state.savedOutfits, state.outfitFeedback]);
+  }, [
+    state.garments,
+    state.savedOutfits,
+    state.outfitFeedback,
+    state.likedOutfits,
+    state.preferences,
+  ]);
 
   return (
     <WardrobeContext.Provider value={value}>

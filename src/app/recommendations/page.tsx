@@ -137,7 +137,9 @@ export default function RecommendationsPage() {
               feedback={outfitFeedback[featured.id] ?? null}
               onViewOutfit={() => setDetailOutfit(featured)}
               onToggleSave={() => toggleSaveOutfit(featured.id, featured)}
-              onFeedbackChange={(next) => setOutfitFeedback(featured.id, next)}
+              onFeedbackChange={(next) =>
+                setOutfitFeedback(featured.id, next, featured)
+              }
             />
           </section>
 
@@ -192,7 +194,8 @@ export default function RecommendationsPage() {
           if (detailOutfit) toggleSaveOutfit(detailOutfit.id, detailOutfit);
         }}
         onFeedbackChange={(next) => {
-          if (detailOutfit) setOutfitFeedback(detailOutfit.id, next);
+          if (detailOutfit)
+            setOutfitFeedback(detailOutfit.id, next, detailOutfit);
         }}
       />
     </AppShell>

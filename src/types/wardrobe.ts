@@ -71,6 +71,33 @@ export interface SavedOutfit {
 
 export type SavedOutfitsSortOption = "recent" | "oldest" | "name-asc";
 
+export type StylePreference =
+  | "Minimal"
+  | "Casual"
+  | "Classic"
+  | "Tailored"
+  | "Sporty"
+  | "Relaxed";
+
+export type ColorPreference =
+  | "Black"
+  | "White"
+  | "Gray"
+  | "Navy"
+  | "Beige"
+  | "Olive";
+
+export interface UserPreferences {
+  styles: StylePreference[];
+  colors: ColorPreference[];
+}
+
+export interface LikedOutfit {
+  id: string;
+  likedAt: string;
+  outfit: Outfit;
+}
+
 export type FeedbackState = "like" | "dislike" | null;
 
 export type WardrobeSortOption =

@@ -132,7 +132,7 @@ export default function OverviewPage() {
           toggleSaveOutfit(MOCK_FEATURED_OUTFIT.id, MOCK_FEATURED_OUTFIT)
         }
         onFeedbackChange={(next) =>
-          setOutfitFeedback(MOCK_FEATURED_OUTFIT.id, next)
+          setOutfitFeedback(MOCK_FEATURED_OUTFIT.id, next, MOCK_FEATURED_OUTFIT)
         }
       />
     </AppShell>

@@ -178,7 +178,7 @@ export default function SavedOutfitsPage() {
         }}
         onFeedbackChange={(next) => {
           if (activeDetailOutfit) {
-            setOutfitFeedback(activeDetailOutfit.id, next);
+            setOutfitFeedback(activeDetailOutfit.id, next, activeDetailOutfit);
           }
         }}
       />

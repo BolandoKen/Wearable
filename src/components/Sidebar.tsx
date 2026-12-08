@@ -27,8 +27,8 @@ const NAV_ITEMS: Array<{ key: NavKey; label: string; href: string; enabled: bool
   {
     key: "preferences",
     label: "Preferences",
-    href: "#preferences",
-    enabled: false,
+    href: "/preferences",
+    enabled: true,
   },
 ];
 
