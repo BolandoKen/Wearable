@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     temp_upload_dir: Path = BACKEND_DIR / "storage" / "tmp"
     temp_upload_ttl_seconds: int = 1800
     load_ml_on_startup: bool = False
+    max_recommendation_candidates: int = 5000
+    recommendation_batch_size: int = 256
     cors_origins: list[str] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",

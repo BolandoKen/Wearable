@@ -11,6 +11,10 @@ from backend.app.services.ml_classifier import (
     GarmentInferenceService,
     get_garment_inference_service,
 )
+from backend.app.services.ml_recommender import (
+    OutfitRecommendationService,
+    get_outfit_recommendation_service,
+)
 
 router = APIRouter(tags=["health"])
 
@@ -18,7 +22,8 @@ router = APIRouter(tags=["health"])
 def _build_health_response(
     db: Session,
     settings: Settings,
-    inference: GarmentInferenceService,
+    classifier: GarmentInferenceService,
+    recommender: OutfitRecommendationService,
 ) -> HealthResponse:
     db.execute(text("SELECT 1"))
     storage_dir = settings.resolved_image_storage_dir()
@@ -29,8 +34,10 @@ def _build_health_response(
         version=settings.app_version,
         database="connected",
         storage_dir_exists=storage_dir.exists(),
-        ml_classifier_status=inference.status,
-        ml_device=inference.device,
+        ml_classifier_status=classifier.status,
+        ml_device=classifier.device,
+        ml_recommender_status=recommender.status,
+        ml_recommender_device=recommender.device,
     )
 
 
@@ -38,10 +45,13 @@ def _build_health_response(
 def health_check(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
-    inference: GarmentInferenceService = Depends(get_garment_inference_service),
+    classifier: GarmentInferenceService = Depends(get_garment_inference_service),
+    recommender: OutfitRecommendationService = Depends(
+        get_outfit_recommendation_service
+    ),
 ) -> HealthResponse:
-    """Verify API, SQLite database, storage, and ML classifier readiness."""
-    return _build_health_response(db, settings, inference)
+    """Verify API, SQLite database, storage, and ML model readiness."""
+    return _build_health_response(db, settings, classifier, recommender)
 
 
 @router.get(
@@ -52,7 +62,10 @@ def health_check(
 def api_v1_health_check(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
-    inference: GarmentInferenceService = Depends(get_garment_inference_service),
+    classifier: GarmentInferenceService = Depends(get_garment_inference_service),
+    recommender: OutfitRecommendationService = Depends(
+        get_outfit_recommendation_service
+    ),
 ) -> HealthResponse:
-    """Verify API v1, SQLite database, storage, and ML classifier readiness."""
-    return _build_health_response(db, settings, inference)
+    """Verify API v1, SQLite database, storage, and ML model readiness."""
+    return _build_health_response(db, settings, classifier, recommender)

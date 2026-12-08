@@ -1,0 +1,50 @@
+"""Pydantic schemas for outfit generation, ranking, and outfit retrieval."""
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class OutfitGarmentItemResponse(BaseModel):
+    """Garment entry within a recommended or persisted outfit."""
+
+    garment_id: str | None = None
+    position: int
+    name: str
+    display_category: str
+    ml_category: str
+    image_url: str | None = None
+    removed_from_wardrobe: bool = False
+
+
+class OutfitRecommendationResponse(BaseModel):
+    """Ranked outfit recommendation with separate ML model scores."""
+
+    id: str
+    combination_key: str
+    rank: int | None = None
+    title: str
+    compatibility_score: float | None = None
+    ranking_score: float | None = None
+    combined_score: float | None = None
+    items: list[OutfitGarmentItemResponse]
+    created_at: datetime
+    updated_at: datetime
+
+
+class GenerateRecommendationsRequest(BaseModel):
+    """Request body for generating and ranking wardrobe outfit combinations."""
+
+    top_k: int = Field(default=10, ge=1, le=50)
+
+
+class RecommendationsListResponse(BaseModel):
+    """Structured recommendation response handling empty/missing-category states."""
+
+    items: list[OutfitRecommendationResponse]
+    total_candidates: int
+    evaluated_candidates: int
+    truncated: bool = False
+    missing_categories: list[str]
+    skipped_garment_ids: list[str]
+    generated_at: datetime

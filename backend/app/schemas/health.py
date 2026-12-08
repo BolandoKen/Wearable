@@ -13,3 +13,5 @@ class HealthResponse(BaseModel):
     storage_dir_exists: bool
     ml_classifier_status: str
     ml_device: str | None = None
+    ml_recommender_status: str = "unloaded"
+    ml_recommender_device: str | None = None

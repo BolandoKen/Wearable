@@ -15,10 +15,10 @@ Wearable/
 │   │   ├── core/             # Settings (pydantic-settings)
 │   │   ├── db/               # SQLAlchemy base & session (PRAGMA foreign_keys=ON)
 │   │   ├── models/           # ORM models (garments, outfits, feedback, prefs)
-│   │   ├── repositories/     # SQLAlchemy data-access repositories (garments)
-│   │   ├── routers/          # FastAPI routers (health, garments)
+│   │   ├── repositories/     # SQLAlchemy repositories (garments, outfits)
+│   │   ├── routers/          # FastAPI routers (health, garments, recommendations)
 │   │   ├── schemas/          # Pydantic request/response schemas
-│   │   ├── services/         # ML classifier wrapper, temp upload store & storage
+│   │   ├── services/         # ML classifier, ML recommender, temp uploads & storage
 │   │   └── main.py           # FastAPI app entrypoint
 │   ├── data/                 # Runtime SQLite DB (gitignored)
 │   ├── storage/

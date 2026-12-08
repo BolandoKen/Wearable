@@ -7,6 +7,7 @@ from sqlalchemy import asc, desc, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from backend.app.models.garment import Garment, GarmentEmbedding
+from backend.app.models.outfit import Outfit, OutfitItem
 from backend.app.services.categories import DISPLAY_CATEGORIES
 
 
@@ -126,6 +127,27 @@ class GarmentRepository:
         self.db.flush()
         return garment
 
+    def invalidate_outfit_scores_for_garment(self, garment_id: str) -> None:
+        """Clear cached scores on outfits referencing a modified garment."""
+        outfit_ids = list(
+            self.db.execute(
+                select(OutfitItem.outfit_id).where(OutfitItem.garment_id == garment_id)
+            )
+            .scalars()
+            .all()
+        )
+        if not outfit_ids:
+            return
+        outfits = list(
+            self.db.execute(select(Outfit).where(Outfit.id.in_(outfit_ids)))
+            .scalars()
+            .all()
+        )
+        for outfit in outfits:
+            outfit.compatibility_score = None
+            outfit.ranking_score = None
+            outfit.combined_score = None
+
     def update_metadata(
         self,
         garment: Garment,
@@ -135,6 +157,10 @@ class GarmentRepository:
         ml_category: str | None = None,
         color: str | None = None,
     ) -> Garment:
+        category_changed = (
+            display_category is not None
+            and display_category != garment.display_category
+        )
         if name is not None:
             garment.name = name.strip()
         if display_category is not None:
@@ -143,6 +169,8 @@ class GarmentRepository:
             garment.ml_category = ml_category
         if color is not None:
             garment.color = color.strip() if color.strip() else None
+        if category_changed:
+            self.invalidate_outfit_scores_for_garment(garment.id)
         self.db.flush()
         return garment
 
@@ -177,6 +205,7 @@ class GarmentRepository:
             garment.embedding.encoder_version = encoder_version
             garment.embedding.image_hash = image_hash
 
+        self.invalidate_outfit_scores_for_garment(garment.id)
         self.db.flush()
         return garment
 
