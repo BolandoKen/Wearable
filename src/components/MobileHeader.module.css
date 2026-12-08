@@ -1,0 +1,31 @@
+.header {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-4) var(--space-5);
+    background-color: var(--color-bg-canvas);
+  }
+
+  .brand {
+    color: var(--color-text-primary);
+    font-size: var(--text-xl);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--leading-default);
+  }
+
+  .preferencesButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+    color: var(--color-text-emphasis);
+    cursor: default;
+  }
+}

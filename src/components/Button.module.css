@@ -1,0 +1,49 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-sm);
+  border: var(--border-width-thin) solid transparent;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-default);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-brand-olive-grey);
+  outline-offset: 2px;
+}
+
+.primary {
+  background-color: var(--color-brand-olive-grey);
+  border-color: var(--color-border-primary-btn);
+  color: var(--color-text-on-brand);
+}
+
+.primary:hover {
+  background-color: #33291f;
+}
+
+.secondary {
+  background-color: var(--color-bg-canvas);
+  border-color: var(--color-border-secondary-btn);
+  color: var(--color-text-emphasis);
+}
+
+.secondary:hover {
+  background-color: var(--color-bg-sidebar);
+}
+
+.secondary.selected {
+  background-color: var(--color-bg-nav-active);
+  border-color: var(--color-text-primary);
+  color: var(--color-text-nav-active);
+}
+
+.fullWidth {
+  width: 100%;
+}

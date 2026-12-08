@@ -1,0 +1,222 @@
+"use client";
+
+import { useEffect, useId, useRef } from "react";
+import { X } from "lucide-react";
+import type { FeedbackState, Outfit } from "@/types/wardrobe";
+import { Button } from "@/components/Button";
+import { CompatibilityPanel } from "@/components/CompatibilityPanel";
+import { GarmentCard } from "@/components/GarmentCard";
+import styles from "./OutfitDetail.module.css";
+
+export interface OutfitDetailProps {
+  outfit: Outfit | null;
+  isOpen: boolean;
+  isSaved: boolean;
+  feedback: FeedbackState;
+  onClose: () => void;
+  onToggleSave: () => void;
+  onFeedbackChange: (next: FeedbackState) => void;
+}
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export function OutfitDetail({
+  outfit,
+  isOpen,
+  isSaved,
+  feedback,
+  onClose,
+  onToggleSave,
+  onFeedbackChange,
+}: OutfitDetailProps) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const focusTimer = window.setTimeout(() => {
+      closeButtonRef.current?.focus();
+    }, 0);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+
+      if (event.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        );
+        if (focusables.length === 0) return;
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocusRef.current?.focus();
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !outfit) {
+    return null;
+  }
+
+  return (
+    <div
+      className={styles.backdrop}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <div className={styles.mobileTopBar}>
+          <span className={styles.mobileBrand}>Wearable</span>
+          <button
+            type="button"
+            className={styles.iconCloseButton}
+            aria-label="Close outfit detail"
+            onClick={onClose}
+          >
+            <X size={20} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+
+        <header className={styles.header}>
+          <div className={styles.headingGroup}>
+            <p className={styles.eyebrow}>{outfit.detailEyebrow}</p>
+            <h2 id={titleId} className={styles.title}>
+              {outfit.title}
+            </h2>
+            <p className={styles.subtitle}>
+              {outfit.garments.length} garments, all from your wardrobe.
+            </p>
+          </div>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            className={`${styles.iconCloseButton} ${styles.desktopCloseButton}`}
+            aria-label="Close outfit detail"
+            onClick={onClose}
+          >
+            <X size={20} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </header>
+
+        <div className={styles.garmentGridDesktop}>
+          {outfit.garments.map((garment) => (
+            <div key={garment.id} className={styles.desktopGarmentItem}>
+              <GarmentCard
+                garment={garment}
+                layout="vertical"
+                metaMode="color"
+                showAction
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className={styles.garmentListMobile}>
+          {outfit.garments.map((garment) => (
+            <GarmentCard
+              key={garment.id}
+              garment={garment}
+              layout="horizontal"
+              metaMode="color"
+              showAction
+            />
+          ))}
+        </div>
+
+        <CompatibilityPanel
+          percentage={outfit.compatibilityPercent}
+          explanation={outfit.explanation}
+        />
+
+        <div className={styles.feedbackRow}>
+          <p className={styles.feedbackPrompt}>
+            Would you wear this combination?
+          </p>
+          <div className={styles.feedbackActions}>
+            <Button
+              variant="secondary"
+              selected={feedback === "like"}
+              aria-pressed={feedback === "like"}
+              onClick={() =>
+                onFeedbackChange(feedback === "like" ? null : "like")
+              }
+            >
+              Like
+            </Button>
+            <Button
+              variant="secondary"
+              selected={feedback === "dislike"}
+              aria-pressed={feedback === "dislike"}
+              onClick={() =>
+                onFeedbackChange(feedback === "dislike" ? null : "dislike")
+              }
+            >
+              Dislike
+            </Button>
+          </div>
+        </div>
+
+        <div className={styles.divider} aria-hidden="true" />
+
+        <footer className={styles.footer}>
+          <Button
+            variant="secondary"
+            className={styles.footerCloseButton}
+            onClick={onClose}
+          >
+            Close
+          </Button>
+          <Button
+            variant="primary"
+            className={styles.footerSaveButton}
+            aria-pressed={isSaved}
+            onClick={onToggleSave}
+          >
+            {isSaved ? "Saved" : "Save outfit"}
+          </Button>
+        </footer>
+      </div>
+    </div>
+  );
+}

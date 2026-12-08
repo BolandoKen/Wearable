@@ -2,34 +2,41 @@
 
 ## Current Phase
 
-**Phase 3.1: Design System Extraction** — Complete
+**Phase 3.2: Overview & Outfit Detail Implementation** — Complete
 
-## Completed Tasks (Phase 3.1)
+## Completed Tasks (Phase 3.2)
 
-- [x] Inspected Wearable Figma file (`XRqjh7KTDhW6vC2mBQvvUR`) via Figma MCP (`get_metadata`, `get_variable_defs`, `get_design_context`, screenshots)
-- [x] Extracted exact color palette, Figma Variables (`Branding/Olive Grey: #3e3226`, `Text/text-secondary: #e7dbc3`), surfaces, text hierarchy, and border tokens
-- [x] Extracted typography (`Inter`, weights `400`/`500`/`600`, scale `9px`–`34px`, `line-height: 1.45`)
-- [x] Extracted spacing scale (`4px`–`48px`), radii (`0px`, `4px`), `1px solid` borders, and flat (`shadow: none`) elevation
-- [x] Documented Desktop (`1440px`) and Mobile (`390px`) layout dimensions, responsive grid adaptations, and component inventory
-- [x] Populated `src/styles/tokens.css`, `src/styles/typography.css`, and `src/app/globals.css`
-- [x] Created `docs/DESIGN_SYSTEM.md` documenting the design system and reporting missing/ambiguous specs (Starter plan MCP rate limit on secondary screens, uninspected hover/focus states, `"Reccommendations"` label typo)
+- [x] Loaded `Inter` (`400`, `500`, `600`) via `next/font/google` in `src/app/layout.tsx` and wired `--font-inter` into `src/styles/typography.css`
+- [x] Created typed data contracts (`src/types/wardrobe.ts`) and isolated mock data (`src/mocks/overview.ts`)
+- [x] Built reusable components with CSS Modules:
+  - `Sidebar`, `MobileHeader`, `MobileNavigation`, `AppShell` (`src/layouts/AppShell.tsx`)
+  - `Button`, `GarmentImage`, `GarmentCard`, `FeaturedOutfit`, `CompatibilityPanel`, `OutfitDetail`, `WardrobeSummary`, `SavedOutfitPreview`
+- [x] Implemented `OverviewPage` (`src/app/page.tsx`) with Greeting, `Generate Outfit` CTA, `An outfit for today`, `Recently added`, `Your wardrobe, at a glance`, and `Saved for later`
+- [x] Implemented accessible responsive `OutfitDetail` (desktop `960px` modal with 3 garment columns; mobile full-screen view with stacked horizontal garment cards; `Escape` key dismissal, `Tab` focus trap, focus restoration, and body scroll lock)
+- [x] Corrected `"Reccommendations"` to `"Recommendations"` in desktop navigation
+- [x] Verified `npx tsc --noEmit`, `npm run lint`, `npm run build`, and `npm run dev` SSR HTTP `200`
 
-## Completed Tasks (Phase 2.1: Real-World Inference Validation)
+### Assumptions & Notes (Phase 3.2)
 
-- [x] Validated local inference pipeline on all 8 real HEIC images in `ml/test_images/` without manual overrides (8/8 correct, 18 ranked outfits, `2.211s` total inference on `mps`)
-- [x] Verified missing-category handling, `eval()` mode, and `0.00e+00` numerical parity with `Adaptive_Wardrobe_ViT_revised.ipynb`
+- **Responsive Breakpoint (`900px`):** Switched between the desktop sidebar/modal layout (`1440px` reference) and mobile header/bottom-nav/full-screen detail layout (`390px` reference) at `900px` (`max-width: 900px`) so intermediate tablet widths remain clean without horizontal overflow.
+- **Screenshot-Derived Estimates:** Where exact Figma CSS tokens were not available for `Outfit detail` and `Outfit detail · Mobile` (e.g., `28px`/`24px` modal heading sizes, `34px` compatibility percentage, `96×112` horizontal garment thumbnail, `168px` score column width, `rgba(31, 31, 31, 0.35)` modal backdrop), values were estimated from the provided reference screenshots using existing design tokens.
+- **Navigation & Secondary Pages:** Non-Overview navigation links (`My Wardrobe`, `Recommendations`, `Saved Outfits`, `Preferences`) are rendered with `aria-disabled="true"` until their phases are implemented.
+- **Temporary Frontend State:** `Save`, `Like`, and `Dislike` interactions update local React state only; compatibility scores and explanations in `src/mocks/overview.ts` are static UI placeholders, not live ML output.
+- **Browser Check Note:** Live headless Chrome inspection could not connect because Chrome remote debugging (`DevToolsActivePort`) was not enabled in the local environment; static checks (`tsc`, `lint`, `build`) and SSR HTTP `200` verification passed.
 
-## Completed Tasks (Phase 2: Local ML Inference)
+## Completed Tasks (Phase 3.1: Design System Extraction)
 
-- [x] Set up `.venv/` (Python 3.14.7, Apple Silicon MPS + CPU fallback) and `ml/requirements.txt`
-- [x] Reconstructed modular inference pipeline in `ml/pipelines/` and CLI test script `ml/test_inference.py`
+- [x] Extracted Wearable design tokens, typography, spacing, layout dimensions, and component inventory into `src/styles/tokens.css`, `src/styles/typography.css`, `src/app/globals.css`, and `docs/DESIGN_SYSTEM.md`
+
+## Completed Tasks (Phase 2 & 2.1: Local ML Inference & Validation)
+
+- [x] Reconstructed modular PyTorch inference pipeline in `ml/pipelines/` and validated 8/8 real HEIC images in `ml/test_images/` (`mps` + `cpu` fallback, `0.00e+00` notebook parity)
 
 ## Completed Tasks (Phase 1: Project Foundation)
 
-- [x] Initialized Next.js frontend with TypeScript, App Router, ESLint, `src/`, `@/*` aliases, and `lucide-react` (no Tailwind/Bootstrap)
-- [x] Created modular `src/`, `public/`, `backend/`, and `ml/` directories and project documentation
+- [x] Initialized Next.js App Router + TypeScript + CSS Modules + Lucide React project structure
 
 ## Upcoming Phases
 
-- **Phase 3.2+: UI Components & Pages** — Implement reusable components, layouts, and pages from the Figma design using CSS Modules and extracted tokens.
+- **Phase 3.3+: Remaining UI Pages** — Implement `My Wardrobe`, `Recommendations`, `Saved Outfits`, `Preferences`, and upload/generate modals.
 - **Phase 4: Backend Integration** — Implement Python/FastAPI endpoints and connect `src/services/` to the local ML inference pipeline.
