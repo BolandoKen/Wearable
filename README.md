@@ -15,45 +15,46 @@ Wearable is an AI-powered digital wardrobe and outfit recommendation web applica
 
 - Node.js 20+ (verified with Node v24.8.0)
 - npm 10+ (verified with npm 11.19.0)
+- Python 3.10+ with `.venv/` configured for the FastAPI backend
+
+## Environment Variables
+
+Copy `.env.example` to `.env.local` for local frontend development:
+
+```bash
+cp .env.example .env.local
+```
+
+- `NEXT_PUBLIC_API_BASE_URL` — FastAPI backend base URL (defaults to `http://localhost:8000`).
 
 ## Getting Started
 
-1. Install dependencies:
+1. Start the FastAPI backend (in terminal 1):
+
+   ```bash
+   .venv/bin/alembic -c backend/alembic.ini upgrade head
+   .venv/bin/uvicorn backend.app.main:app --reload --port 8000
+   ```
+
+2. Install frontend dependencies and start Next.js (in terminal 2):
 
    ```bash
    npm install
-   ```
-
-2. Run the development server:
-
-   ```bash
    npm run dev
    ```
 
    Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-3. Run linting:
+3. Run verification checks:
 
    ```bash
+   npx tsc --noEmit
    npm run lint
-   ```
-
-4. Build for production:
-
-   ```bash
    npm run build
+   .venv/bin/python -m pytest backend/tests -v
    ```
 
-## Backend & ML Setup
-
-The Python backend and ML pipeline share `.venv/`:
-
-```bash
-.venv/bin/alembic -c backend/alembic.ini upgrade head
-.venv/bin/uvicorn backend.app.main:app --reload --port 8000
-```
-
-See [backend/README.md](./backend/README.md) and [ml/README.md](./ml/README.md) for details.
+See [backend/README.md](./backend/README.md) and [ml/README.md](./ml/README.md) for backend and ML details.
 
 ## Project Documentation
 

@@ -2,18 +2,29 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useMemo,
   useReducer,
   type ReactNode,
 } from "react";
 import { INITIAL_SAVED_OUTFITS } from "@/mocks/savedOutfits";
-import { INITIAL_WARDROBE_GARMENTS } from "@/mocks/wardrobe";
+import { getErrorMessage, isAbortError } from "@/services/apiClient";
+import {
+  createGarment,
+  deleteGarment,
+  getWardrobeStats,
+  listGarments,
+  replaceGarmentImage,
+  updateGarmentMetadata,
+} from "@/services/wardrobe";
 import type {
   FeedbackState,
   Garment,
   GarmentCategory,
   LikedOutfit,
+  MLGarmentCategory,
   Outfit,
   SavedOutfit,
   UserPreferences,
@@ -21,19 +32,33 @@ import type {
 } from "@/types/wardrobe";
 import { DISPLAY_CATEGORIES, toMLCategory } from "@/utils/categories";
 
+function createEmptyStats(): WardrobeStats {
+  return {
+    totalGarments: 0,
+    subtitle: "Add garments to unlock outfit recommendations",
+    categories: DISPLAY_CATEGORIES.map((label) => ({ label, count: 0 })),
+  };
+}
+
 interface WardrobeState {
   garments: Garment[];
+  wardrobeStats: WardrobeStats;
+  isLoadingWardrobe: boolean;
+  wardrobeError: string | null;
+  wardrobeVersion: number;
+  // Remaining mock-backed state for Phase 4.5.3-4.5.4 integration
   savedOutfits: SavedOutfit[];
   outfitFeedback: Record<string, FeedbackState>;
   likedOutfits: LikedOutfit[];
   preferences: UserPreferences;
 }
 
-export interface AddGarmentInput {
+export interface ConfirmGarmentInput {
+  uploadId: string;
   name: string;
   category: GarmentCategory;
+  mlCategory?: MLGarmentCategory;
   color?: string;
-  imageUrl?: string;
 }
 
 export interface UpdateGarmentInput {
@@ -41,13 +66,16 @@ export interface UpdateGarmentInput {
   name: string;
   category: GarmentCategory;
   color?: string;
-  imageUrl?: string;
+  imageFile?: File | null;
 }
 
 type WardrobeAction =
-  | { type: "ADD_GARMENT"; payload: AddGarmentInput }
-  | { type: "UPDATE_GARMENT"; payload: UpdateGarmentInput }
-  | { type: "REMOVE_GARMENT"; payload: { id: string } }
+  | { type: "WARDROBE_LOAD_START" }
+  | {
+      type: "WARDROBE_LOAD_SUCCESS";
+      payload: { garments: Garment[]; stats: WardrobeStats };
+    }
+  | { type: "WARDROBE_LOAD_ERROR"; payload: { message: string } }
   | {
       type: "TOGGLE_SAVE_OUTFIT";
       payload: { outfitId: string; outfit?: Outfit };
@@ -88,55 +116,29 @@ function wardrobeReducer(
   action: WardrobeAction
 ): WardrobeState {
   switch (action.type) {
-    case "ADD_GARMENT": {
-      const id = `garment-${Date.now()}`;
-      const newGarment: Garment = {
-        id,
-        name: action.payload.name.trim(),
-        category: action.payload.category,
-        mlCategory: toMLCategory(action.payload.category),
-        color: action.payload.color?.trim() || "Unspecified",
-        addedAt: new Date().toISOString(),
-        addedLabel: "Added just now",
-        placeholderLabel: `${action.payload.category.toUpperCase()} IMAGE`,
-        imageUrl: action.payload.imageUrl,
-      };
+    case "WARDROBE_LOAD_START":
       return {
         ...state,
-        garments: [newGarment, ...state.garments],
+        isLoadingWardrobe: true,
+        wardrobeError: null,
       };
-    }
 
-    case "UPDATE_GARMENT": {
+    case "WARDROBE_LOAD_SUCCESS":
       return {
         ...state,
-        garments: state.garments.map((garment) =>
-          garment.id === action.payload.id
-            ? {
-                ...garment,
-                name: action.payload.name.trim(),
-                category: action.payload.category,
-                mlCategory: toMLCategory(action.payload.category),
-                color: action.payload.color?.trim() || garment.color,
-                placeholderLabel: `${action.payload.category.toUpperCase()} IMAGE`,
-                imageUrl:
-                  action.payload.imageUrl !== undefined
-                    ? action.payload.imageUrl
-                    : garment.imageUrl,
-              }
-            : garment
-        ),
+        garments: action.payload.garments,
+        wardrobeStats: action.payload.stats,
+        isLoadingWardrobe: false,
+        wardrobeError: null,
+        wardrobeVersion: state.wardrobeVersion + 1,
       };
-    }
 
-    case "REMOVE_GARMENT": {
+    case "WARDROBE_LOAD_ERROR":
       return {
         ...state,
-        garments: state.garments.filter(
-          (garment) => garment.id !== action.payload.id
-        ),
+        isLoadingWardrobe: false,
+        wardrobeError: action.payload.message,
       };
-    }
 
     case "TOGGLE_SAVE_OUTFIT": {
       const { outfitId, outfit } = action.payload;
@@ -234,14 +236,19 @@ interface WardrobeContextValue {
   categoryCounts: Record<GarmentCategory, number>;
   wardrobeStats: WardrobeStats;
   recentGarments: Garment[];
+  isLoadingWardrobe: boolean;
+  wardrobeError: string | null;
+  wardrobeVersion: number;
+  refreshWardrobe: () => Promise<void>;
+  confirmGarment: (input: ConfirmGarmentInput) => Promise<Garment>;
+  updateGarment: (input: UpdateGarmentInput) => Promise<Garment>;
+  removeGarment: (id: string) => Promise<void>;
+  // Remaining mock-backed state for Phase 4.5.3-4.5.4 integration
   savedOutfits: SavedOutfit[];
   savedOutfitIds: string[];
   outfitFeedback: Record<string, FeedbackState>;
   likedOutfits: LikedOutfit[];
   preferences: UserPreferences;
-  addGarment: (input: AddGarmentInput) => void;
-  updateGarment: (input: UpdateGarmentInput) => void;
-  removeGarment: (id: string) => void;
   toggleSaveOutfit: (outfitId: string, outfit?: Outfit) => void;
   removeSavedOutfit: (outfitId: string) => void;
   setOutfitFeedback: (
@@ -257,12 +264,94 @@ const WardrobeContext = createContext<WardrobeContextValue | null>(null);
 
 export function WardrobeProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(wardrobeReducer, {
-    garments: INITIAL_WARDROBE_GARMENTS,
+    garments: [],
+    wardrobeStats: createEmptyStats(),
+    isLoadingWardrobe: true,
+    wardrobeError: null,
+    wardrobeVersion: 0,
     savedOutfits: INITIAL_SAVED_OUTFITS,
     outfitFeedback: {},
     likedOutfits: [],
     preferences: INITIAL_PREFERENCES,
   });
+
+  const refreshWardrobe = useCallback(async (signal?: AbortSignal) => {
+    dispatch({ type: "WARDROBE_LOAD_START" });
+    try {
+      const [listResult, stats] = await Promise.all([
+        listGarments({ sort: "recent", page: 1, pageSize: 100 }, signal),
+        getWardrobeStats(signal),
+      ]);
+      dispatch({
+        type: "WARDROBE_LOAD_SUCCESS",
+        payload: {
+          garments: listResult.items,
+          stats,
+        },
+      });
+    } catch (error) {
+      if (isAbortError(error)) {
+        return;
+      }
+      dispatch({
+        type: "WARDROBE_LOAD_ERROR",
+        payload: {
+          message: getErrorMessage(
+            error,
+            "Unable to load your wardrobe from the backend."
+          ),
+        },
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void refreshWardrobe(controller.signal);
+    return () => controller.abort();
+  }, [refreshWardrobe]);
+
+  const confirmGarment = useCallback(
+    async (input: ConfirmGarmentInput): Promise<Garment> => {
+      const created = await createGarment({
+        upload_id: input.uploadId,
+        name: input.name.trim(),
+        display_category: input.category,
+        ml_category: input.mlCategory,
+        color: input.color?.trim() || null,
+      });
+      await refreshWardrobe();
+      return created;
+    },
+    [refreshWardrobe]
+  );
+
+  const updateGarment = useCallback(
+    async (input: UpdateGarmentInput): Promise<Garment> => {
+      let updated = await updateGarmentMetadata(input.id, {
+        name: input.name.trim(),
+        display_category: input.category,
+        ml_category: toMLCategory(input.category),
+        color: input.color?.trim() || undefined,
+      });
+
+      if (input.imageFile) {
+        updated = await replaceGarmentImage(input.id, input.imageFile);
+      }
+
+      await refreshWardrobe();
+      return updated;
+    },
+    [refreshWardrobe]
+  );
+
+  const removeGarment = useCallback(
+    async (id: string): Promise<void> => {
+      await deleteGarment(id);
+      await refreshWardrobe();
+    },
+    [refreshWardrobe]
+  );
 
   const value = useMemo<WardrobeContextValue>(() => {
     const counts = DISPLAY_CATEGORIES.reduce(
@@ -273,30 +362,18 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       {} as Record<GarmentCategory, number>
     );
 
+    for (const entry of state.wardrobeStats.categories) {
+      if (entry.label in counts) {
+        counts[entry.label as GarmentCategory] = entry.count;
+      }
+    }
+
     const garmentMap = new Map<string, Garment>();
     for (const garment of state.garments) {
-      counts[garment.category] = (counts[garment.category] ?? 0) + 1;
       garmentMap.set(garment.id, garment);
     }
 
-    const wardrobeStats: WardrobeStats = {
-      totalGarments: state.garments.length,
-      subtitle: "Ready for more combinations",
-      categories: [
-        { label: "Tops", count: counts.Tops },
-        { label: "Bottoms", count: counts.Bottoms },
-        { label: "Shoes", count: counts.Shoes },
-        { label: "Outerwear", count: counts.Outerwear },
-        { label: "Accessories", count: counts.Accessories },
-      ],
-    };
-
-    const recentGarments = [...state.garments]
-      .sort(
-        (a, b) =>
-          new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime()
-      )
-      .slice(0, 4);
+    const recentGarments = state.garments.slice(0, 4);
 
     const resolvedSavedOutfits: SavedOutfit[] = state.savedOutfits.map(
       (saved) => ({
@@ -317,17 +394,20 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     return {
       garments: state.garments,
       categoryCounts: counts,
-      wardrobeStats,
+      wardrobeStats: state.wardrobeStats,
       recentGarments,
+      isLoadingWardrobe: state.isLoadingWardrobe,
+      wardrobeError: state.wardrobeError,
+      wardrobeVersion: state.wardrobeVersion,
+      refreshWardrobe: () => refreshWardrobe(),
+      confirmGarment,
+      updateGarment,
+      removeGarment,
       savedOutfits: resolvedSavedOutfits,
       savedOutfitIds,
       outfitFeedback: state.outfitFeedback,
       likedOutfits: resolvedLikedOutfits,
       preferences: state.preferences,
-      addGarment: (payload) => dispatch({ type: "ADD_GARMENT", payload }),
-      updateGarment: (payload) => dispatch({ type: "UPDATE_GARMENT", payload }),
-      removeGarment: (id) =>
-        dispatch({ type: "REMOVE_GARMENT", payload: { id } }),
       toggleSaveOutfit: (outfitId, outfit) =>
         dispatch({
           type: "TOGGLE_SAVE_OUTFIT",
@@ -346,10 +426,18 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     };
   }, [
     state.garments,
+    state.wardrobeStats,
+    state.isLoadingWardrobe,
+    state.wardrobeError,
+    state.wardrobeVersion,
     state.savedOutfits,
     state.outfitFeedback,
     state.likedOutfits,
     state.preferences,
+    refreshWardrobe,
+    confirmGarment,
+    updateGarment,
+    removeGarment,
   ]);
 
   return (

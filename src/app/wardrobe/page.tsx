@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, Plus, Search } from "lucide-react";
 import {
   AddClothingModal,
@@ -11,6 +11,8 @@ import { GarmentCard } from "@/components/GarmentCard";
 import { useWardrobe } from "@/context/WardrobeContext";
 import { AppShell } from "@/layouts/AppShell";
 import { MOCK_USER_PROFILE } from "@/mocks/overview";
+import { getErrorMessage, isAbortError } from "@/services/apiClient";
+import { listGarments } from "@/services/wardrobe";
 import type {
   Garment,
   GarmentCategory,
@@ -25,9 +27,12 @@ type CategoryFilter = "All" | GarmentCategory;
 
 export default function WardrobePage() {
   const {
-    garments,
     categoryCounts,
-    addGarment,
+    wardrobeStats,
+    wardrobeVersion,
+    wardrobeError,
+    refreshWardrobe,
+    confirmGarment,
     updateGarment,
     removeGarment,
   } = useWardrobe();
@@ -38,84 +43,129 @@ export default function WardrobePage() {
   const [sortBy, setSortBy] = useState<WardrobeSortOption>("recent");
   const [currentPage, setCurrentPage] = useState(1);
 
+  const [items, setItems] = useState<Garment[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loadedQueryKey, setLoadedQueryKey] = useState<string>("");
+  const [listError, setListError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGarment, setEditingGarment] = useState<Garment | null>(null);
 
-  const filteredAndSorted = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+  const currentQueryKey = `${searchQuery}|${selectedCategory}|${sortBy}|${currentPage}|${wardrobeVersion}`;
+  const isLoadingList = loadedQueryKey !== currentQueryKey && listError === null;
 
-    const filtered = garments.filter((garment) => {
-      if (
-        selectedCategory !== "All" &&
-        garment.category !== selectedCategory
-      ) {
-        return false;
-      }
-      if (!query) return true;
-      return (
-        garment.name.toLowerCase().includes(query) ||
-        garment.category.toLowerCase().includes(query) ||
-        garment.color.toLowerCase().includes(query)
+  const runWardrobeQuery = useCallback(
+    (queryKey: string, signal?: AbortSignal) => {
+      return listGarments(
+        {
+          search: searchQuery,
+          category: selectedCategory,
+          sort: sortBy,
+          page: currentPage,
+          pageSize: ITEMS_PER_PAGE,
+        },
+        signal
+      ).then(
+        (result) => {
+          const safeTotalPages = Math.max(1, result.totalPages);
+          if (currentPage > safeTotalPages && result.total > 0) {
+            setCurrentPage(safeTotalPages);
+            return;
+          }
+
+          setItems(result.items);
+          setTotalItems(result.total);
+          setTotalPages(safeTotalPages);
+          setListError(null);
+          setLoadedQueryKey(queryKey);
+        },
+        (error) => {
+          if (isAbortError(error)) {
+            return;
+          }
+          setListError(
+            getErrorMessage(
+              error,
+              "Unable to load garments from the Wearable backend."
+            )
+          );
+          setLoadedQueryKey(queryKey);
+        }
       );
-    });
+    },
+    [searchQuery, selectedCategory, sortBy, currentPage]
+  );
 
-    return [...filtered].sort((a, b) => {
-      switch (sortBy) {
-        case "oldest":
-          return (
-            new Date(a.addedAt).getTime() - new Date(b.addedAt).getTime()
-          );
-        case "name-asc":
-          return a.name.localeCompare(b.name);
-        case "name-desc":
-          return b.name.localeCompare(a.name);
-        case "recent":
-        default:
-          return (
-            new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime()
-          );
-      }
-    });
-  }, [garments, searchQuery, selectedCategory, sortBy]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void runWardrobeQuery(currentQueryKey, controller.signal);
+    return () => controller.abort();
+  }, [runWardrobeQuery, currentQueryKey]);
 
-  const totalItems = filteredAndSorted.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
-
-  const paginatedGarments = useMemo(() => {
-    const start = (safePage - 1) * ITEMS_PER_PAGE;
-    return filteredAndSorted.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredAndSorted, safePage]);
-
   const rangeStart = totalItems === 0 ? 0 : (safePage - 1) * ITEMS_PER_PAGE + 1;
   const rangeEnd = Math.min(safePage * ITEMS_PER_PAGE, totalItems);
 
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 || selectedCategory !== "All";
+  const effectiveError = listError ?? wardrobeError;
+
   const handleOpenAdd = () => {
+    setActionError(null);
     setEditingGarment(null);
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (garment: Garment) => {
+    setActionError(null);
     setEditingGarment(garment);
     setIsModalOpen(true);
   };
 
-  const handleModalSubmit = (payload: AddClothingPayload) => {
+  const handleRemoveGarment = async (target: Garment) => {
+    setActionError(null);
+    try {
+      await removeGarment(target.id);
+    } catch (error) {
+      setActionError(
+        getErrorMessage(
+          error,
+          `Unable to remove "${target.name}". Please try again.`
+        )
+      );
+    }
+  };
+
+  const handleModalSubmit = async (payload: AddClothingPayload) => {
+    setActionError(null);
     if (payload.id) {
-      updateGarment({
+      await updateGarment({
         id: payload.id,
         name: payload.name,
         category: payload.category,
-        imageUrl: payload.imageUrl,
+        imageFile: payload.imageFile,
       });
     } else {
-      addGarment({
+      if (!payload.uploadId) {
+        throw new Error("Please wait for image classification before saving.");
+      }
+      await confirmGarment({
+        uploadId: payload.uploadId,
         name: payload.name,
         category: payload.category,
-        imageUrl: payload.imageUrl,
+        mlCategory: payload.mlCategory,
       });
       setCurrentPage(1);
     }
+  };
+
+  const handleRetry = () => {
+    setActionError(null);
+    setListError(null);
+    void refreshWardrobe();
+    void runWardrobeQuery(currentQueryKey);
   };
 
   return (
@@ -197,22 +247,24 @@ export default function WardrobePage() {
         >
           <button
             type="button"
-            className={`${styles.filterChip} ${selectedCategory === "All" ? styles.filterChipActive : ""
-              }`}
+            className={`${styles.filterChip} ${
+              selectedCategory === "All" ? styles.filterChipActive : ""
+            }`}
             aria-pressed={selectedCategory === "All"}
             onClick={() => {
               setSelectedCategory("All");
               setCurrentPage(1);
             }}
           >
-            All · {garments.length}
+            All · {wardrobeStats.totalGarments}
           </button>
           {DISPLAY_CATEGORIES.map((category) => (
             <button
               key={category}
               type="button"
-              className={`${styles.filterChip} ${selectedCategory === category ? styles.filterChipActive : ""
-                }`}
+              className={`${styles.filterChip} ${
+                selectedCategory === category ? styles.filterChipActive : ""
+              }`}
               aria-pressed={selectedCategory === category}
               onClick={() => {
                 setSelectedCategory(category);
@@ -225,26 +277,58 @@ export default function WardrobePage() {
         </div>
       </section>
 
-      {paginatedGarments.length === 0 ? (
-        <div className={styles.emptyState}>
-          <p className={styles.emptyTitle}>No garments match your filters.</p>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setSearchQuery("");
-              setSelectedCategory("All");
-              setCurrentPage(1);
-            }}
-          >
-            Clear filters
+      {actionError && (
+        <div className={styles.errorBanner} role="alert">
+          <span>{actionError}</span>
+          <Button variant="secondary" onClick={() => setActionError(null)}>
+            Dismiss
           </Button>
         </div>
+      )}
+
+      {effectiveError ? (
+        <div className={styles.emptyState} role="alert">
+          <p className={styles.emptyTitle}>{effectiveError}</p>
+          <Button variant="secondary" onClick={handleRetry}>
+            Retry
+          </Button>
+        </div>
+      ) : isLoadingList && items.length === 0 ? (
+        <div className={styles.emptyState} aria-busy="true">
+          <p className={styles.emptyTitle}>Loading your wardrobe…</p>
+        </div>
+      ) : items.length === 0 ? (
+        hasActiveFilters ? (
+          <div className={styles.emptyState}>
+            <p className={styles.emptyTitle}>No garments match your filters.</p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedCategory("All");
+                setCurrentPage(1);
+              }}
+            >
+              Clear filters
+            </Button>
+          </div>
+        ) : (
+          <div className={styles.emptyState}>
+            <p className={styles.emptyTitle}>
+              Your wardrobe is empty. Add your first garment to get started.
+            </p>
+            <Button variant="primary" onClick={handleOpenAdd}>
+              Add Clothing
+            </Button>
+          </div>
+        )
       ) : (
         <section
           className={styles.garmentGrid}
           aria-label="Wardrobe garments"
+          aria-busy={isLoadingList}
         >
-          {paginatedGarments.map((garment) => (
+          {items.map((garment) => (
             <GarmentCard
               key={garment.id}
               garment={garment}
@@ -252,7 +336,7 @@ export default function WardrobePage() {
               imageHeightVariant="wardrobe"
               showMenu
               onEditGarment={handleOpenEdit}
-              onRemoveGarment={(target) => removeGarment(target.id)}
+              onRemoveGarment={(target) => void handleRemoveGarment(target)}
             />
           ))}
         </section>
@@ -281,8 +365,9 @@ export default function WardrobePage() {
                 <button
                   key={page}
                   type="button"
-                  className={`${styles.pageButton} ${page === safePage ? styles.pageButtonActive : ""
-                    }`}
+                  className={`${styles.pageButton} ${
+                    page === safePage ? styles.pageButtonActive : ""
+                  }`}
                   aria-current={page === safePage ? "page" : undefined}
                   onClick={() => setCurrentPage(page)}
                 >
@@ -315,4 +400,3 @@ export default function WardrobePage() {
     </AppShell>
   );
 }
-

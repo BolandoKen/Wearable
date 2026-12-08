@@ -284,6 +284,30 @@
   line-height: var(--leading-default);
 }
 
+.detectionActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+}
+
+.heicFallback {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--space-1);
+  background-color: var(--color-bg-canvas);
+  border: var(--border-width-thin) solid var(--color-border-card);
+  color: var(--color-text-subtle);
+  font-size: 11px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.2;
+}
+
 .divider {
   width: 100%;
   height: 1px;

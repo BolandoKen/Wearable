@@ -23,6 +23,9 @@ export default function OverviewPage() {
     garments,
     recentGarments,
     wardrobeStats,
+    isLoadingWardrobe,
+    wardrobeError,
+    refreshWardrobe,
     savedOutfits,
     savedOutfitIds,
     outfitFeedback,
@@ -120,11 +123,36 @@ export default function OverviewPage() {
           </Link>
         </div>
 
-        <div className={styles.recentGrid}>
-          {recentGarments.map((garment) => (
-            <GarmentCard key={garment.id} garment={garment} />
-          ))}
-        </div>
+        {wardrobeError && recentGarments.length === 0 ? (
+          <div className={styles.statusBox} role="alert">
+            <p className={styles.statusText}>{wardrobeError}</p>
+            <Button variant="secondary" onClick={() => void refreshWardrobe()}>
+              Retry
+            </Button>
+          </div>
+        ) : isLoadingWardrobe && recentGarments.length === 0 ? (
+          <div className={styles.statusBox} aria-busy="true">
+            <p className={styles.statusText}>Loading recent garments…</p>
+          </div>
+        ) : recentGarments.length === 0 ? (
+          <div className={styles.statusBox}>
+            <p className={styles.statusText}>
+              Your wardrobe is empty. Add clothing to see recent pieces here.
+            </p>
+            <Button
+              variant="secondary"
+              onClick={() => router.push("/wardrobe")}
+            >
+              Go to My Wardrobe
+            </Button>
+          </div>
+        ) : (
+          <div className={styles.recentGrid}>
+            {recentGarments.map((garment) => (
+              <GarmentCard key={garment.id} garment={garment} />
+            ))}
+          </div>
+        )}
 
         <Link
           href="/wardrobe"

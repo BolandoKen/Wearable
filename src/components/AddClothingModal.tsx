@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -8,29 +9,63 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from "react";
-import { ChevronDown, Info, Upload, X } from "lucide-react";
+import { ChevronDown, Info, Loader2, Upload, X } from "lucide-react";
 import { Button } from "@/components/Button";
-import type { Garment, GarmentCategory } from "@/types/wardrobe";
+import {
+  getErrorMessage,
+  isAbortError,
+  isApiError,
+} from "@/services/apiClient";
+import { classifyGarmentImage } from "@/services/wardrobe";
+import type {
+  Garment,
+  GarmentCategory,
+  MLGarmentCategory,
+} from "@/types/wardrobe";
 import { DISPLAY_CATEGORIES } from "@/utils/categories";
 import styles from "./AddClothingModal.module.css";
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png"]);
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+]);
+const EXTENSION_TO_MIME: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".heic": "image/heic",
+  ".heif": "image/heif",
+};
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export interface AddClothingPayload {
   id?: string;
+  uploadId?: string;
   name: string;
   category: GarmentCategory;
-  imageUrl?: string;
+  mlCategory?: MLGarmentCategory;
+  imageFile?: File | null;
 }
 
 export interface AddClothingModalProps {
   isOpen: boolean;
   editingGarment?: Garment | null;
   onClose: () => void;
-  onSubmit: (payload: AddClothingPayload) => void;
+  onSubmit: (payload: AddClothingPayload) => Promise<void>;
+}
+
+interface ClassificationState {
+  uploadId: string;
+  predictedDisplayCategory: GarmentCategory;
+  predictedMlCategory: MLGarmentCategory;
+  confidence: number;
+  expiresAt: string;
 }
 
 function formatFileSize(bytes: number): string {
@@ -38,6 +73,36 @@ function formatFileSize(bytes: number): string {
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function resolveValidatedFile(file: File): File | null {
+  const mime = file.type.toLowerCase();
+  if (ALLOWED_MIME_TYPES.has(mime)) {
+    return file;
+  }
+  const lowerName = file.name.toLowerCase();
+  const matchedExt = Object.keys(EXTENSION_TO_MIME).find((ext) =>
+    lowerName.endsWith(ext)
+  );
+  if (!matchedExt) {
+    return null;
+  }
+  const inferredMime = EXTENSION_TO_MIME[matchedExt];
+  return new File([file], file.name, {
+    type: inferredMime,
+    lastModified: file.lastModified,
+  });
+}
+
+function isHeicFile(file: File): boolean {
+  const mime = file.type.toLowerCase();
+  const name = file.name.toLowerCase();
+  return (
+    mime === "image/heic" ||
+    mime === "image/heif" ||
+    name.endsWith(".heic") ||
+    name.endsWith(".heif")
+  );
 }
 
 export function AddClothingModal({
@@ -63,7 +128,7 @@ export function AddClothingModal({
 interface AddClothingDialogContentProps {
   editingGarment: Garment | null;
   onClose: () => void;
-  onSubmit: (payload: AddClothingPayload) => void;
+  onSubmit: (payload: AddClothingPayload) => Promise<void>;
 }
 
 function AddClothingDialogContent({
@@ -80,6 +145,9 @@ function AddClothingDialogContent({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
+  const classifyAbortRef = useRef<AbortController | null>(null);
+  const classifySeqRef = useRef(0);
 
   const [garmentName, setGarmentName] = useState(
     editingGarment?.name ?? ""
@@ -87,17 +155,48 @@ function AddClothingDialogContent({
   const [category, setCategory] = useState<GarmentCategory | "">(
     editingGarment?.category ?? ""
   );
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(
     editingGarment?.imageUrl ?? null
   );
+  const [previewFailed, setPreviewFailed] = useState(false);
   const [fileName, setFileName] = useState<string | null>(
-    editingGarment?.imageUrl ? `${editingGarment.name}.jpg` : null
+    editingGarment?.imageUrl ? `${editingGarment.name}` : null
   );
   const [fileSizeLabel, setFileSizeLabel] = useState<string | null>(
     editingGarment?.imageUrl ? "Existing image" : null
   );
   const [isDragging, setIsDragging] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [isClassifying, setIsClassifying] = useState(false);
+  const [classification, setClassification] =
+    useState<ClassificationState | null>(null);
+  const [classificationError, setClassificationError] = useState<string | null>(
+    null
+  );
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const revokeObjectUrl = useCallback(() => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+  }, []);
+
+  const abortClassification = useCallback(() => {
+    if (classifyAbortRef.current) {
+      classifyAbortRef.current.abort();
+      classifyAbortRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      abortClassification();
+      revokeObjectUrl();
+    };
+  }, [abortClassification, revokeObjectUrl]);
 
   useEffect(() => {
     previousFocusRef.current =
@@ -113,7 +212,7 @@ function AddClothingDialogContent({
     }, 0);
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !isSubmitting) {
         event.preventDefault();
         onClose();
         return;
@@ -145,41 +244,90 @@ function AddClothingDialogContent({
       document.body.style.overflow = previousOverflow;
       previousFocusRef.current?.focus();
     };
-  }, [onClose]);
+  }, [onClose, isSubmitting]);
 
-  const handleSelectedFile = (file: File) => {
+  const runClassification = useCallback(
+    async (file: File) => {
+      abortClassification();
+      const seq = ++classifySeqRef.current;
+      const controller = new AbortController();
+      classifyAbortRef.current = controller;
+
+      setIsClassifying(true);
+      setClassification(null);
+      setClassificationError(null);
+      setErrorMessage(null);
+
+      try {
+        const result = await classifyGarmentImage(file, controller.signal);
+        if (seq !== classifySeqRef.current) {
+          return;
+        }
+        setClassification({
+          uploadId: result.upload_id,
+          predictedDisplayCategory: result.predicted_display_category,
+          predictedMlCategory: result.predicted_ml_category,
+          confidence: result.confidence,
+          expiresAt: result.expires_at,
+        });
+        setCategory(result.predicted_display_category);
+        setIsClassifying(false);
+      } catch (error) {
+        if (isAbortError(error) || seq !== classifySeqRef.current) {
+          return;
+        }
+        setClassification(null);
+        setClassificationError(
+          getErrorMessage(error, "Unable to classify the selected image.")
+        );
+        setIsClassifying(false);
+      }
+    },
+    [abortClassification]
+  );
+
+  const handleSelectedFile = (rawFile: File) => {
     setErrorMessage(null);
+    setClassificationError(null);
 
-    if (!ALLOWED_MIME_TYPES.has(file.type)) {
+    const validatedFile = resolveValidatedFile(rawFile);
+    if (!validatedFile) {
       setErrorMessage(
-        "Unsupported file format. Please select a JPG or PNG image."
+        "Unsupported file format. Please select a JPG, PNG, WebP, or HEIC image."
       );
       return;
     }
 
-    if (file.size > MAX_FILE_SIZE_BYTES) {
+    if (validatedFile.size === 0) {
+      setErrorMessage("Selected image file is empty.");
+      return;
+    }
+
+    if (validatedFile.size > MAX_FILE_SIZE_BYTES) {
       setErrorMessage("File exceeds the 10 MB maximum size limit.");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setPreviewUrl(reader.result);
-        setFileName(file.name);
-        setFileSizeLabel(formatFileSize(file.size));
-        if (!garmentName.trim()) {
-          const baseName = file.name
-            .replace(/\.[^/.]+$/, "")
-            .replace(/[-_]+/g, " ");
-          setGarmentName(baseName);
-        }
-      }
-    };
-    reader.onerror = () => {
-      setErrorMessage("Could not read the selected image file.");
-    };
-    reader.readAsDataURL(file);
+    revokeObjectUrl();
+    const nextUrl = URL.createObjectURL(validatedFile);
+    objectUrlRef.current = nextUrl;
+
+    setSelectedFile(validatedFile);
+    setPreviewUrl(nextUrl);
+    setPreviewFailed(isHeicFile(validatedFile));
+    setFileName(validatedFile.name);
+    setFileSizeLabel(formatFileSize(validatedFile.size));
+
+    if (!garmentName.trim()) {
+      const baseName = validatedFile.name
+        .replace(/\.[^/.]+$/, "")
+        .replace(/[-_]+/g, " ");
+      setGarmentName(baseName);
+    }
+
+    if (!isEditing) {
+      void runClassification(validatedFile);
+    }
   };
 
   const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -200,35 +348,93 @@ function AddClothingDialogContent({
   };
 
   const handleRemoveImage = () => {
+    abortClassification();
+    classifySeqRef.current += 1;
+    revokeObjectUrl();
+
+    setSelectedFile(null);
     setPreviewUrl(null);
+    setPreviewFailed(false);
     setFileName(null);
     setFileSizeLabel(null);
+    setClassification(null);
+    setClassificationError(null);
+    setIsClassifying(false);
     setErrorMessage(null);
   };
 
-  const hasValidImage = isEditing
-    ? Boolean(previewUrl || editingGarment)
-    : Boolean(previewUrl);
-  const canSubmit =
-    hasValidImage && garmentName.trim().length > 0 && category !== "";
-
-  const handleConfirm = () => {
-    if (!canSubmit || !category) return;
-    onSubmit({
-      id: editingGarment?.id,
-      name: garmentName.trim(),
-      category,
-      imageUrl: previewUrl ?? undefined,
-    });
+  const handleRequestClose = () => {
+    if (isSubmitting) return;
+    abortClassification();
     onClose();
   };
+
+  const canSubmit = isEditing
+    ? garmentName.trim().length > 0 && category !== "" && !isSubmitting
+    : Boolean(
+        classification?.uploadId &&
+          garmentName.trim().length > 0 &&
+          category !== "" &&
+          !isClassifying &&
+          !isSubmitting
+      );
+
+  const handleConfirm = async () => {
+    if (!canSubmit || !category) return;
+    setErrorMessage(null);
+
+    if (!isEditing && classification) {
+      const expiresMs = new Date(classification.expiresAt).getTime();
+      if (!Number.isNaN(expiresMs) && expiresMs <= Date.now()) {
+        setClassification(null);
+        setClassificationError(
+          "Your staged upload expired. Re-classify the image to continue."
+        );
+        return;
+      }
+    }
+
+    setIsSubmitting(true);
+    try {
+      await onSubmit({
+        id: editingGarment?.id,
+        uploadId: classification?.uploadId,
+        name: garmentName.trim(),
+        category,
+        mlCategory:
+          classification &&
+          category === classification.predictedDisplayCategory
+            ? classification.predictedMlCategory
+            : undefined,
+        imageFile: selectedFile,
+      });
+      onClose();
+    } catch (error) {
+      if (isApiError(error) && (error.isExpiredUpload || error.status === 404)) {
+        setClassification(null);
+        setClassificationError(
+          "Your staged upload expired. Re-classify the image to save."
+        );
+      } else {
+        setErrorMessage(
+          getErrorMessage(error, "Unable to save garment. Please try again.")
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const confidencePercent = classification
+    ? Math.round(classification.confidence * 100)
+    : null;
 
   return (
     <div
       className={styles.backdrop}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
-          onClose();
+          handleRequestClose();
         }
       }}
     >
@@ -245,7 +451,8 @@ function AddClothingDialogContent({
             type="button"
             className={styles.iconCloseButton}
             aria-label="Close add clothing dialog"
-            onClick={onClose}
+            onClick={handleRequestClose}
+            disabled={isSubmitting}
           >
             <X size={20} strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -268,7 +475,8 @@ function AddClothingDialogContent({
             type="button"
             className={`${styles.iconCloseButton} ${styles.desktopCloseButton}`}
             aria-label="Close add clothing dialog"
-            onClick={onClose}
+            onClick={handleRequestClose}
+            disabled={isSubmitting}
           >
             <X size={20} strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -277,7 +485,7 @@ function AddClothingDialogContent({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+          accept=".jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif"
           className={styles.hiddenInput}
           onChange={handleFileInputChange}
         />
@@ -311,7 +519,7 @@ function AddClothingDialogContent({
           />
           <p className={styles.dropzoneTitle}>Drag &amp; drop a garment photo</p>
           <p className={styles.dropzoneHint}>
-            or browse files &nbsp;·&nbsp; JPG or PNG, up to 10 MB
+            or browse files &nbsp;·&nbsp; JPG, PNG, WebP, or HEIC, up to 10 MB
           </p>
           <Button
             variant="secondary"
@@ -333,16 +541,28 @@ function AddClothingDialogContent({
 
         {previewUrl && (
           <div className={styles.previewCard}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewUrl}
-              alt={fileName ?? "Selected garment preview"}
-              className={styles.previewImage}
-            />
+            {previewFailed ? (
+              <div className={styles.heicFallback}>
+                <span>HEIC Preview N/A</span>
+              </div>
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={previewUrl}
+                alt={fileName ?? "Selected garment preview"}
+                className={styles.previewImage}
+                onError={() => setPreviewFailed(true)}
+              />
+            )}
             <div className={styles.previewBody}>
               <p className={styles.previewFilename}>{fileName}</p>
               <p className={styles.previewMeta}>
-                {fileSizeLabel} &nbsp;·&nbsp; Ready to add
+                {fileSizeLabel} &nbsp;·&nbsp;{" "}
+                {isClassifying
+                  ? "Analyzing image..."
+                  : classificationError
+                    ? "Classification failed"
+                    : "Ready"}
               </p>
 
               <div className={styles.previewLinksDesktop}>
@@ -350,29 +570,42 @@ function AddClothingDialogContent({
                   type="button"
                   className={styles.inlineLink}
                   onClick={() => fileInputRef.current?.click()}
+                  disabled={isSubmitting}
                 >
                   Replace image
                 </button>
-                <span aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  className={styles.inlineLink}
-                  onClick={handleRemoveImage}
-                >
-                  Remove
-                </button>
+                {!isEditing && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      className={styles.inlineLink}
+                      onClick={handleRemoveImage}
+                      disabled={isSubmitting}
+                    >
+                      Remove
+                    </button>
+                  </>
+                )}
               </div>
 
               <div className={styles.previewActionsMobile}>
                 <Button
                   variant="secondary"
                   onClick={() => fileInputRef.current?.click()}
+                  disabled={isSubmitting}
                 >
                   Replace image
                 </Button>
-                <Button variant="secondary" onClick={handleRemoveImage}>
-                  Remove
-                </Button>
+                {!isEditing && (
+                  <Button
+                    variant="secondary"
+                    onClick={handleRemoveImage}
+                    disabled={isSubmitting}
+                  >
+                    Remove
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -390,6 +623,7 @@ function AddClothingDialogContent({
               onChange={(event) => setGarmentName(event.target.value)}
               placeholder="e.g. Oxford shirt"
               className={styles.input}
+              disabled={isSubmitting}
             />
           </div>
 
@@ -405,6 +639,7 @@ function AddClothingDialogContent({
                   setCategory(event.target.value as GarmentCategory | "")
                 }
                 className={styles.select}
+                disabled={isSubmitting}
               >
                 <option value="">Select category</option>
                 {DISPLAY_CATEGORIES.map((cat) => (
@@ -423,20 +658,57 @@ function AddClothingDialogContent({
           </div>
         </div>
 
-        <div className={styles.detectionPanel}>
+        <div className={styles.detectionPanel} aria-live="polite">
           <div className={styles.detectionHeader}>
-            <Info size={16} strokeWidth={1.6} aria-hidden="true" />
+            {isClassifying ? (
+              <Loader2
+                size={16}
+                strokeWidth={1.6}
+                className="animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <Info size={16} strokeWidth={1.6} aria-hidden="true" />
+            )}
             <p className={styles.detectionTitle}>
-              {category
-                ? `Selected category: ${category}`
-                : "Manual category selection"}
+              {isEditing
+                ? selectedFile
+                  ? "New image ready — embedding updates on save"
+                  : `Current category: ${category || editingGarment?.category}`
+                : isClassifying
+                  ? "Analyzing garment with ViT..."
+                  : classificationError
+                    ? "Classification unavailable"
+                    : classification
+                      ? `Detected: ${classification.predictedDisplayCategory} · ${confidencePercent}% confidence`
+                      : "Waiting for garment image"}
             </p>
           </div>
           <p className={styles.detectionBody}>
-            Automatic ViT category detection will run once the backend service
-            is connected. Choose a category above before saving to your
-            wardrobe.
+            {isEditing
+              ? "Update the name or category, or replace the image to regenerate its visual embedding."
+              : isClassifying
+                ? "Extracting ViT visual features and predicting category..."
+                : classificationError
+                  ? classificationError
+                  : classification
+                    ? category &&
+                      category !== classification.predictedDisplayCategory
+                      ? `Overridden to ${category}. Confirm below to save this garment.`
+                      : "You can adjust the garment name or category above before saving."
+                    : "Upload a clothing photo above to run automatic ViT category detection."}
           </p>
+          {!isEditing && classificationError && selectedFile && !isClassifying && (
+            <div className={styles.detectionActions}>
+              <button
+                type="button"
+                className={styles.inlineLink}
+                onClick={() => void runClassification(selectedFile)}
+              >
+                Retry classification
+              </button>
+            </div>
+          )}
         </div>
 
         <div className={styles.divider} aria-hidden="true" />
@@ -445,7 +717,8 @@ function AddClothingDialogContent({
           <Button
             variant="secondary"
             className={styles.footerCancelButton}
-            onClick={onClose}
+            onClick={handleRequestClose}
+            disabled={isSubmitting}
           >
             Cancel
           </Button>
@@ -453,9 +726,15 @@ function AddClothingDialogContent({
             variant="primary"
             disabled={!canSubmit}
             className={styles.footerConfirmButton}
-            onClick={handleConfirm}
+            onClick={() => void handleConfirm()}
           >
-            {isEditing ? "Save changes" : "Confirm & add clothing"}
+            {isSubmitting
+              ? isEditing
+                ? "Saving changes..."
+                : "Adding clothing..."
+              : isEditing
+                ? "Save changes"
+                : "Confirm & add clothing"}
           </Button>
         </footer>
       </div>

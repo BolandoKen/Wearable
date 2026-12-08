@@ -2,18 +2,20 @@
 
 ## Current Phase
 
-**Phase 4.4: Saved Outfits, Feedback & Preferences API** — Complete (Backend API Complete)
+**Phase 4.5.1–4.5.2: API Foundation & Wardrobe Integration** — Complete
 
-## Completed Tasks (Phase 4.4)
+## Completed Tasks (Phase 4.5.1–4.5.2)
 
-- [x] Implemented `SavedOutfitRepository` & `/api/v1/saved-outfits` (`GET` with `recent`/`oldest`/`name-asc` sort & `offset`/`limit` pagination, `GET /count`, `POST` with `409` duplicate prevention, `DELETE /{outfit_id}`) preserving snapshots when garments are deleted
-- [x] Implemented `FeedbackRepository` & `/api/v1/feedback` (`GET`, `GET /liked`, `POST`, `PUT /{outfit_id}`, idempotent `DELETE /{outfit_id}`, and `DELETE` reset clearing all likes/dislikes while preserving garments, saved outfits, and explicit preferences)
-- [x] Implemented `PreferencesRepository` & `/api/v1/preferences` (`GET` returning empty defaults `[]`/`[]`, `PUT` validating & deduplicating supported `StylePreference` and `ColorPreference` values)
-- [x] Verified `22/22` backend tests passing (including saved outfits, feedback, preferences, restart persistence, and score invariance)
-- [x] Created `docs/API_CONTRACTS.md` and updated `backend/README.md` and `ARCHITECTURE.md`
+- [x] Added `.env.example` (`NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`) and centralized typed `apiClient` (`src/services/apiClient.ts`) with `ApiError`, `AbortSignal` support, JSON/multipart handling, and safe versioned image URL resolution
+- [x] Implemented typed wardrobe service (`src/services/wardrobe.ts`) for garment listing, stats, two-step ViT classification (`POST /api/v1/garments/classify` + `POST /api/v1/garments`), metadata updates (`PATCH`), image replacement (`PUT /image`), and deletion (`DELETE`)
+- [x] Refactored `WardrobeContext` (`src/context/WardrobeContext.tsx`) to hydrate garments and wardrobe stats from SQLite via the FastAPI backend on startup, removing `INITIAL_WARDROBE_GARMENTS`
+- [x] Connected `AddClothingModal` (`src/components/AddClothingModal.tsx`) to the live two-step ViT upload workflow with JPEG/PNG/WebP/HEIC support, HEIC browser preview fallback, stale-response cancellation, expired-upload recovery, and duplicate-submit protection
+- [x] Connected `My Wardrobe` (`src/app/wardrobe/page.tsx`) and `Overview` (`src/app/page.tsx`) to live backend search, category filtering, sorting, pagination, and shared state synchronization with empty, loading, and backend-unavailable retry states
+- [x] Verified `22/22` backend pytest tests, `npx tsc --noEmit`, `npm run lint`, `npm run build`, and live Playwright end-to-end integration tests against isolated SQLite + local image storage
 
 ## Completed Phases
 
+- [x] **Phase 4.4:** Saved Outfits, Feedback & Preferences API (`/api/v1/saved-outfits`, `/api/v1/feedback`, `/api/v1/preferences`)
 - [x] **Phase 4.3:** Outfit generation & ranking API (`POST /api/v1/recommendations/generate`, `GET /api/v1/recommendations`, `GET /api/v1/outfits/{id}`) with `0.00e+00` parity vs local ML pipeline
 - [x] **Phase 4.2:** Garment upload, two-step ViT classification, and wardrobe CRUD API
 - [x] **Phase 4.1:** FastAPI + SQLite/SQLAlchemy/Alembic foundation and `LocalImageStorage`
@@ -23,4 +25,4 @@
 
 ## Upcoming Phases
 
-- **Phase 4.5: Frontend–Backend Integration** — Replace frontend mocks in `src/mocks/` and `src/services/recommendations.ts` with live FastAPI calls.
+- **Phase 4.5.3–4.5.4: Recommendations, Saved Outfits, Feedback & Preferences Integration** — Replace remaining mock dependencies in `src/mocks/overview.ts` (`MOCK_FEATURED_OUTFIT`), `src/services/recommendations.ts` (`generateMockRecommendations`), and `src/mocks/savedOutfits.ts` (`INITIAL_SAVED_OUTFITS`) with live `/api/v1/recommendations`, `/api/v1/saved-outfits`, `/api/v1/feedback`, and `/api/v1/preferences` calls.

@@ -60,8 +60,8 @@ Wearable/
 │   ├── context/              # Shared React Context + reducer state (WardrobeContext)
 │   ├── hooks/                # Custom React hooks
 │   ├── layouts/              # Page and section layout wrappers (AppShell)
-│   ├── mocks/                # Mock wardrobe, overview, and saved outfit data
-│   ├── services/             # API client / placeholder service layer (recommendations.ts)
+│   ├── mocks/                # Remaining mock outfit/profile data (overview.ts, savedOutfits.ts)
+│   ├── services/             # Typed API client (apiClient.ts), wardrobe.ts, and recommendations.ts
 │   ├── styles/               # Global design tokens and typography
 │   │   ├── tokens.css
 │   │   └── typography.css
@@ -91,8 +91,10 @@ Wearable/
    - Tailwind CSS and Bootstrap are intentionally excluded so that styles map 1:1 to design tokens and specifications extracted from the Figma design in a later phase.
    - `src/styles/tokens.css` and `src/styles/typography.css` are imported at the top of `src/app/globals.css` as empty placeholders until Figma tokens are extracted.
 
-3. **Decoupled Service & Mock Layers**
-   - `src/services/` and `src/mocks/` are separated from UI components so frontend development can iterate against typed mock data before connecting to the FastAPI backend.
+3. **Decoupled Service & API Client Layers**
+   - `src/services/apiClient.ts` provides centralized `fetch` handling, `AbortSignal` cancellation, typed `ApiError` normalization, and versioned backend image URL resolution configured via `NEXT_PUBLIC_API_BASE_URL`.
+   - `src/services/wardrobe.ts` connects `WardrobeContext`, `AddClothingModal`, `My Wardrobe`, and `Overview` to `/api/v1/garments` with SQLite as the persistent source of truth.
+   - `src/mocks/` (`overview.ts`, `savedOutfits.ts`) and `src/services/recommendations.ts` remain isolated for Phase 4.5.3–4.5.4 outfit integration.
 
 4. **Co-located `backend/` and `ml/` Workspaces**
    - Top-level `backend/` and `ml/` directories prepare the repository for Python/FastAPI and PyTorch integration without coupling their tooling or dependencies to the Node.js frontend build.

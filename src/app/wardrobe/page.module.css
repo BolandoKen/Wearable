@@ -189,6 +189,18 @@
   font-size: var(--text-base);
 }
 
+.errorBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-width-thin) solid var(--color-border-card);
+  background-color: var(--color-bg-sidebar);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+}
+
 .pagination {
   display: flex;
   align-items: center;
