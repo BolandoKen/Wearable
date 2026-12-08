@@ -6,14 +6,19 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.core.config import get_settings
+from backend.app.routers.garments import router as garments_router
 from backend.app.routers.health import router as health_router
+from backend.app.services.ml_classifier import get_garment_inference_service
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Ensure local image storage directory exists on startup."""
+    """Ensure local storage directories exist and optionally warm up ML classifier."""
     settings = get_settings()
     settings.resolved_image_storage_dir().mkdir(parents=True, exist_ok=True)
+    settings.resolved_temp_upload_dir().mkdir(parents=True, exist_ok=True)
+    if settings.load_ml_on_startup:
+        get_garment_inference_service().ensure_loaded()
     yield
 
 
@@ -25,7 +30,7 @@ def create_app() -> FastAPI:
         title=settings.app_name,
         version=settings.app_version,
         description=(
-            "Local backend API foundation for Wearable AI digital wardrobe "
+            "Local backend API for Wearable AI digital wardrobe "
             "and outfit recommendations."
         ),
         lifespan=lifespan,
@@ -40,6 +45,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(health_router)
+    app.include_router(garments_router)
     return app
 
 

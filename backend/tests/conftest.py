@@ -19,7 +19,9 @@ def isolated_env(tmp_path: Path) -> Generator[tuple[Settings, sessionmaker], Non
     """Create an isolated migrated SQLite DB and temp image storage dir."""
     db_file = tmp_path / "test_wearable.db"
     storage_dir = tmp_path / "images"
+    tmp_dir = tmp_path / "tmp"
     storage_dir.mkdir(parents=True, exist_ok=True)
+    tmp_dir.mkdir(parents=True, exist_ok=True)
     db_url = f"sqlite:///{db_file.as_posix()}"
 
     alembic_cfg = Config(str(BACKEND_DIR / "alembic.ini"))
@@ -36,6 +38,7 @@ def isolated_env(tmp_path: Path) -> Generator[tuple[Settings, sessionmaker], Non
     test_settings = Settings(
         database_url=db_url,
         image_storage_dir=storage_dir,
+        temp_upload_dir=tmp_dir,
     )
 
     try:

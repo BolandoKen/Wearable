@@ -17,6 +17,8 @@ erDiagram
         string name
         string display_category
         string ml_category
+        string predicted_display_category
+        string predicted_ml_category
         float classification_confidence
         string color
         string image_path

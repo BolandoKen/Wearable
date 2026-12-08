@@ -84,3 +84,5 @@ ml/checkpoints/
 backend/data/*.db*
 backend/storage/images/*
 !backend/storage/images/.gitkeep
+backend/storage/tmp/*
+!backend/storage/tmp/.gitkeep

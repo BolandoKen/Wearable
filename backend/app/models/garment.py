@@ -52,6 +52,12 @@ class Garment(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     display_category: Mapped[str] = mapped_column(String(32), nullable=False)
     ml_category: Mapped[str] = mapped_column(String(32), nullable=False)
+    predicted_display_category: Mapped[str | None] = mapped_column(
+        String(32), nullable=True
+    )
+    predicted_ml_category: Mapped[str | None] = mapped_column(
+        String(32), nullable=True
+    )
     classification_confidence: Mapped[float | None] = mapped_column(
         Float, nullable=True
     )

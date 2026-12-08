@@ -15,13 +15,15 @@ Wearable/
 │   │   ├── core/             # Settings (pydantic-settings)
 │   │   ├── db/               # SQLAlchemy base & session (PRAGMA foreign_keys=ON)
 │   │   ├── models/           # ORM models (garments, outfits, feedback, prefs)
-│   │   ├── repositories/     # Reserved for Phase 4.2 data access
-│   │   ├── routers/          # FastAPI routers (health)
-│   │   ├── schemas/          # Pydantic schemas
-│   │   ├── services/         # Local image storage service
+│   │   ├── repositories/     # SQLAlchemy data-access repositories (garments)
+│   │   ├── routers/          # FastAPI routers (health, garments)
+│   │   ├── schemas/          # Pydantic request/response schemas
+│   │   ├── services/         # ML classifier wrapper, temp upload store & storage
 │   │   └── main.py           # FastAPI app entrypoint
 │   ├── data/                 # Runtime SQLite DB (gitignored)
-│   ├── storage/images/       # Local garment images (gitignored)
+│   ├── storage/
+│   │   ├── images/           # Permanent garment images (gitignored)
+│   │   └── tmp/              # Staged classification uploads (gitignored)
 │   ├── tests/                # Pytest suite (isolated test DB)
 │   ├── requirements.txt
 │   └── README.md

@@ -8,6 +8,7 @@ import uuid
 ALLOWED_IMAGE_EXTENSIONS: dict[str, str] = {
     "image/jpeg": ".jpg",
     "image/png": ".png",
+    "image/webp": ".webp",
     "image/heic": ".heic",
     "image/heif": ".heif",
 }

@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'data' / 'wearable.db').as_posix()}"
     image_storage_dir: Path = BACKEND_DIR / "storage" / "images"
+    temp_upload_dir: Path = BACKEND_DIR / "storage" / "tmp"
+    temp_upload_ttl_seconds: int = 1800
+    load_ml_on_startup: bool = False
     cors_origins: list[str] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
@@ -32,6 +35,13 @@ class Settings(BaseSettings):
     def resolved_image_storage_dir(self) -> Path:
         """Resolve storage directory relative to repository root when relative."""
         path = Path(self.image_storage_dir)
+        if not path.is_absolute():
+            path = (REPO_ROOT / path).resolve()
+        return path
+
+    def resolved_temp_upload_dir(self) -> Path:
+        """Resolve temporary upload directory relative to repository root."""
+        path = Path(self.temp_upload_dir)
         if not path.is_absolute():
             path = (REPO_ROOT / path).resolve()
         return path

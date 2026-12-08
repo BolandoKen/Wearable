@@ -11,3 +11,5 @@ class HealthResponse(BaseModel):
     version: str
     database: str
     storage_dir_exists: bool
+    ml_classifier_status: str
+    ml_device: str | None = None
