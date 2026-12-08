@@ -1,127 +1,188 @@
-import type { Garment, Outfit } from "@/types/wardrobe";
+import { apiRequest, resolveApiUrl } from "@/services/apiClient";
+import type {
+  Garment,
+  GarmentCategory,
+  MLGarmentCategory,
+  Outfit,
+} from "@/types/wardrobe";
+
+export interface OutfitGarmentItemDTO {
+  garment_id: string | null;
+  position: number;
+  name: string;
+  display_category: string;
+  ml_category: string;
+  image_url: string | null;
+  removed_from_wardrobe: boolean;
+}
+
+export interface OutfitRecommendationDTO {
+  id: string;
+  combination_key: string;
+  rank: number | null;
+  title: string;
+  compatibility_score: number | null;
+  ranking_score: number | null;
+  combined_score: number | null;
+  items: OutfitGarmentItemDTO[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RecommendationsListResponseDTO {
+  items: OutfitRecommendationDTO[];
+  total_candidates: number;
+  evaluated_candidates: number;
+  truncated: boolean;
+  missing_categories: string[];
+  skipped_garment_ids: string[];
+  generated_at: string;
+}
 
 export interface RecommendationResult {
   featured: Outfit | null;
   alternatives: Outfit[];
   missingCategories: string[];
-  isPlaceholderData: boolean;
+  totalCandidates: number;
+  evaluatedCandidates: number;
+  truncated: boolean;
+  generatedAt: string | null;
 }
 
-const PRESET_METADATA: Array<{
-  title: string;
-  editorialTag: string;
-  description: string;
-  compatibilityPercent: number;
-  explanation: string;
-}> = [
-  {
-    title: "The effortless everyday",
-    editorialTag: "01  /  YOUR STRONGEST MATCH",
-    description:
-      "A balanced silhouette and easy neutrals. Three pieces that work naturally together.",
-    compatibilityPercent: 94,
-    explanation:
-      "Placeholder UI score: clean proportions and neutral tones pair reliably for everyday wear.",
-  },
-  {
-    title: "Soft structure",
-    editorialTag: "02  /  ALTERNATIVE EDIT",
-    description:
-      "Relaxed knitwear paired with tailored trousers and grounded footwear.",
-    compatibilityPercent: 91,
-    explanation:
-      "Placeholder UI score: textured knitwear softens tailored lines while maintaining a cohesive palette.",
-  },
-  {
-    title: "Weekend uniform",
-    editorialTag: "03  /  ALTERNATIVE EDIT",
-    description:
-      "An understated everyday pairing built for comfort and repetition.",
-    compatibilityPercent: 89,
-    explanation:
-      "Placeholder UI score: casual staples combine into an easy, low-effort rotation.",
-  },
-  {
-    title: "A lighter layer",
-    editorialTag: "04  /  ALTERNATIVE EDIT",
-    description:
-      "Breathable layers and tonal contrast suited for transitional weather.",
-    compatibilityPercent: 87,
-    explanation:
-      "Placeholder UI score: lighter tones keep the silhouette balanced across seasons.",
-  },
-];
-
-/**
- * Synchronous placeholder generator for initial/derived wardrobe state.
- * Mirrors the validated ML pipeline's (Tops, Bottoms, Shoes) constraint.
- */
-export function generateMockRecommendations(
-  garments: Garment[],
-  rotationSeed = 0
-): RecommendationResult {
-  const tops = garments.filter((g) => g.category === "Tops");
-  const bottoms = garments.filter((g) => g.category === "Bottoms");
-  const shoes = garments.filter((g) => g.category === "Shoes");
-
-  const missingCategories: string[] = [];
-  if (tops.length === 0) missingCategories.push("Tops");
-  if (bottoms.length === 0) missingCategories.push("Bottoms");
-  if (shoes.length === 0) missingCategories.push("Shoes");
-
-  if (missingCategories.length > 0) {
-    return {
-      featured: null,
-      alternatives: [],
-      missingCategories,
-      isPlaceholderData: true,
-    };
-  }
-
-  const combinations: Array<[Garment, Garment, Garment]> = [];
-  for (const top of tops) {
-    for (const bottom of bottoms) {
-      for (const shoe of shoes) {
-        combinations.push([top, bottom, shoe]);
-      }
-    }
-  }
-
-  const count = Math.min(4, combinations.length);
-  const outfits: Outfit[] = [];
-
-  for (let i = 0; i < count; i++) {
-    const comboIndex = (i * 3 + rotationSeed) % combinations.length;
-    const [top, bottom, shoe] = combinations[comboIndex];
-    const preset = PRESET_METADATA[i] ?? PRESET_METADATA[PRESET_METADATA.length - 1];
-    const outfitId = `outfit-${top.id}-${bottom.id}-${shoe.id}`;
-
-    outfits.push({
-      id: outfitId,
-      editorialTag: preset.editorialTag,
-      detailEyebrow: `RECOMMENDED FOR YOU  /  0${i + 1}`,
-      title: preset.title,
-      description: preset.description,
-      compatibilityPercent: preset.compatibilityPercent,
-      explanation: preset.explanation,
-      garments: [top, bottom, shoe],
+export function mapOutfitItemsToGarments(
+  outfitId: string,
+  items: OutfitGarmentItemDTO[]
+): Garment[] {
+  return [...items]
+    .sort((a, b) => a.position - b.position)
+    .map((item) => {
+      const category = item.display_category as GarmentCategory;
+      const mlCategory = item.ml_category as MLGarmentCategory;
+      return {
+        id: item.garment_id ?? `removed-${outfitId}-${item.position}`,
+        name: item.name,
+        category,
+        mlCategory,
+        color: item.removed_from_wardrobe ? "Removed" : "Wardrobe item",
+        addedAt: "",
+        addedLabel: item.removed_from_wardrobe
+          ? "Removed from wardrobe"
+          : "In your wardrobe",
+        placeholderLabel: item.removed_from_wardrobe
+          ? `${category.toUpperCase()}\nREMOVED`
+          : `${category.toUpperCase()} IMAGE`,
+        imageUrl: resolveApiUrl(item.image_url),
+      };
     });
+}
+
+export function buildScoreExplanation(params: {
+  compatibilityScore: number | null;
+  rankingScore: number | null;
+  combinedScore: number | null;
+  scoresAreStale?: boolean;
+}): string {
+  if (params.scoresAreStale) {
+    return "One or more garments in this outfit were removed from your wardrobe; historical compatibility scores are preserved.";
   }
+
+  if (
+    params.compatibilityScore !== null &&
+    params.rankingScore !== null &&
+    params.combinedScore !== null
+  ) {
+    const compatPct = Math.round(params.compatibilityScore * 100);
+    const rankPct = Math.round(params.rankingScore * 100);
+    const combinedPct = Math.round(params.combinedScore * 100);
+    return `Scored by the compatibility model (${compatPct}%) and outfit ranker (${rankPct}%) for a ${combinedPct}% combined match.`;
+  }
+
+  if (params.combinedScore !== null) {
+    return `Combined ML match score: ${Math.round(params.combinedScore * 100)}%.`;
+  }
+
+  return "Generated from your current wardrobe items.";
+}
+
+export function computeCompatibilityPercent(
+  combinedScore: number | null,
+  compatibilityScore: number | null
+): number {
+  const score = combinedScore ?? compatibilityScore ?? 0;
+  return Math.round(score * 100);
+}
+
+export function mapRecommendationDtoToOutfit(
+  dto: OutfitRecommendationDTO,
+  index: number
+): Outfit {
+  const rankNumber = dto.rank ?? index + 1;
+  const paddedRank = String(rankNumber).padStart(2, "0");
 
   return {
-    featured: outfits[0] ?? null,
-    alternatives: outfits.slice(1),
-    missingCategories: [],
-    isPlaceholderData: true,
+    id: dto.id,
+    editorialTag:
+      rankNumber === 1
+        ? `${paddedRank}  /  YOUR STRONGEST MATCH`
+        : `${paddedRank}  /  ALTERNATIVE EDIT`,
+    detailEyebrow: `RECOMMENDED FOR YOU  /  ${paddedRank}`,
+    title: dto.title,
+    description: dto.items.map((item) => item.name).join(" · "),
+    compatibilityPercent: computeCompatibilityPercent(
+      dto.combined_score,
+      dto.compatibility_score
+    ),
+    explanation: buildScoreExplanation({
+      compatibilityScore: dto.compatibility_score,
+      rankingScore: dto.ranking_score,
+      combinedScore: dto.combined_score,
+    }),
+    garments: mapOutfitItemsToGarments(dto.id, dto.items),
   };
 }
 
-/**
- * Async recommendation service wrapper ready for Phase 4 FastAPI integration.
- */
-export async function fetchOutfitRecommendations(
-  garments: Garment[],
-  rotationSeed = 0
+function mapRecommendationsResponse(
+  dto: RecommendationsListResponseDTO
+): RecommendationResult {
+  const outfits = dto.items.map((item, idx) =>
+    mapRecommendationDtoToOutfit(item, idx)
+  );
+  return {
+    featured: outfits[0] ?? null,
+    alternatives: outfits.slice(1),
+    missingCategories: dto.missing_categories,
+    totalCandidates: dto.total_candidates,
+    evaluatedCandidates: dto.evaluated_candidates,
+    truncated: dto.truncated,
+    generatedAt: dto.generated_at,
+  };
+}
+
+export async function getRecommendations(
+  topK = 10,
+  signal?: AbortSignal
 ): Promise<RecommendationResult> {
-  return generateMockRecommendations(garments, rotationSeed);
+  const data = await apiRequest<RecommendationsListResponseDTO>(
+    `/api/v1/recommendations?top_k=${encodeURIComponent(String(topK))}`,
+    {
+      method: "GET",
+      signal,
+    }
+  );
+  return mapRecommendationsResponse(data);
+}
+
+export async function generateRecommendations(
+  topK = 10,
+  signal?: AbortSignal
+): Promise<RecommendationResult> {
+  const data = await apiRequest<RecommendationsListResponseDTO>(
+    "/api/v1/recommendations/generate",
+    {
+      method: "POST",
+      body: JSON.stringify({ top_k: topK }),
+      signal,
+    }
+  );
+  return mapRecommendationsResponse(data);
 }

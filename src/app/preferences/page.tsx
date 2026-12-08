@@ -5,11 +5,13 @@ import { Check, X } from "lucide-react";
 import { Button } from "@/components/Button";
 import { OutfitDetail } from "@/components/OutfitDetail";
 import { SavedOutfitCard } from "@/components/SavedOutfitCard";
+import { LOCAL_USER_PROFILE } from "@/constants/user";
 import { useWardrobe } from "@/context/WardrobeContext";
 import { AppShell } from "@/layouts/AppShell";
-import { MOCK_USER_PROFILE } from "@/mocks/overview";
+import { getErrorMessage } from "@/services/apiClient";
 import type {
   ColorPreference,
+  FeedbackState,
   Outfit,
   StylePreference,
 } from "@/types/wardrobe";
@@ -42,7 +44,13 @@ function setsMatch<T>(a: T[], b: T[]): boolean {
 export default function PreferencesPage() {
   const {
     preferences,
+    isLoadingPreferences,
+    preferencesError,
+    refreshPreferences,
     likedOutfits,
+    isLoadingFeedback,
+    feedbackError,
+    refreshFeedback,
     savedOutfitIds,
     outfitFeedback,
     updatePreferences,
@@ -51,15 +59,21 @@ export default function PreferencesPage() {
     resetFeedbackHistory,
   } = useWardrobe();
 
-  const [draftStyles, setDraftStyles] = useState<StylePreference[]>(
-    preferences.styles
+  const [editedStyles, setEditedStyles] = useState<StylePreference[] | null>(
+    null
   );
-  const [draftColors, setDraftColors] = useState<ColorPreference[]>(
-    preferences.colors
+  const [editedColors, setEditedColors] = useState<ColorPreference[] | null>(
+    null
   );
+  const [isSaving, setIsSaving] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [detailOutfitId, setDetailOutfitId] = useState<string | null>(null);
+
+  const draftStyles = editedStyles ?? preferences.styles;
+  const draftColors = editedColors ?? preferences.colors;
 
   const hasUnsavedChanges = useMemo(
     () =>
@@ -70,24 +84,79 @@ export default function PreferencesPage() {
 
   const toggleStyle = (style: StylePreference) => {
     setSavedNotice(false);
-    setDraftStyles((prev) =>
-      prev.includes(style) ? prev.filter((s) => s !== style) : [...prev, style]
-    );
+    setActionError(null);
+    setEditedStyles((prev) => {
+      const base = prev ?? preferences.styles;
+      return base.includes(style)
+        ? base.filter((s) => s !== style)
+        : [...base, style];
+    });
   };
 
   const toggleColor = (color: ColorPreference) => {
     setSavedNotice(false);
-    setDraftColors((prev) =>
-      prev.includes(color) ? prev.filter((c) => c !== color) : [...prev, color]
-    );
+    setActionError(null);
+    setEditedColors((prev) => {
+      const base = prev ?? preferences.colors;
+      return base.includes(color)
+        ? base.filter((c) => c !== color)
+        : [...base, color];
+    });
   };
 
-  const handleSavePreferences = () => {
-    updatePreferences({
-      styles: draftStyles,
-      colors: draftColors,
-    });
-    setSavedNotice(true);
+  const handleSavePreferences = async () => {
+    setActionError(null);
+    setIsSaving(true);
+    try {
+      await updatePreferences({
+        styles: draftStyles,
+        colors: draftColors,
+      });
+      setEditedStyles(null);
+      setEditedColors(null);
+      setSavedNotice(true);
+    } catch (error) {
+      setActionError(
+        getErrorMessage(error, "Unable to save preferences. Please try again.")
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleToggleSave = async (outfitId: string) => {
+    setActionError(null);
+    try {
+      await toggleSaveOutfit(outfitId);
+    } catch (error) {
+      setActionError(getErrorMessage(error, "Unable to update saved outfit."));
+    }
+  };
+
+  const handleFeedback = async (outfitId: string, next: FeedbackState) => {
+    setActionError(null);
+    try {
+      await setOutfitFeedback(outfitId, next);
+    } catch (error) {
+      setActionError(
+        getErrorMessage(error, "Unable to update outfit feedback.")
+      );
+    }
+  };
+
+  const handleConfirmReset = async () => {
+    setActionError(null);
+    setIsResetting(true);
+    try {
+      await resetFeedbackHistory();
+      setIsResetModalOpen(false);
+    } catch (error) {
+      setActionError(
+        getErrorMessage(error, "Unable to reset feedback history.")
+      );
+    } finally {
+      setIsResetting(false);
+    }
   };
 
   const activeDetailOutfit: Outfit | null = useMemo(() => {
@@ -102,8 +171,8 @@ export default function PreferencesPage() {
   return (
     <AppShell
       activeNav="preferences"
-      userName={MOCK_USER_PROFILE.fullName}
-      accountLabel={MOCK_USER_PROFILE.accountLabel}
+      userName={LOCAL_USER_PROFILE.fullName}
+      accountLabel={LOCAL_USER_PROFILE.accountLabel}
     >
       <header className={styles.pageHeader}>
         <div className={styles.headingGroup}>
@@ -122,13 +191,33 @@ export default function PreferencesPage() {
               Preferences saved
             </span>
           )}
-          <Button variant="primary" onClick={handleSavePreferences}>
-            Save preferences
+          <Button
+            variant="primary"
+            disabled={isSaving || isLoadingPreferences}
+            onClick={() => void handleSavePreferences()}
+          >
+            {isSaving ? "Saving…" : "Save preferences"}
           </Button>
         </div>
       </header>
 
-      <div className={styles.preferencesGrid}>
+      {(actionError || preferencesError) && (
+        <div className={styles.emptyLiked} role="alert">
+          <p className={styles.emptyTitle}>
+            {actionError ?? preferencesError}
+          </p>
+          {preferencesError && (
+            <Button
+              variant="secondary"
+              onClick={() => void refreshPreferences()}
+            >
+              Retry
+            </Button>
+          )}
+        </div>
+      )}
+
+      <div className={styles.preferencesGrid} aria-busy={isLoadingPreferences}>
         <section
           className={styles.prefCard}
           aria-labelledby="preferred-styles-heading"
@@ -139,7 +228,11 @@ export default function PreferencesPage() {
           <p className={styles.cardSubtitle}>
             Choose the styles you reach for most.
           </p>
-          <div className={styles.chipGroup} role="group" aria-label="Preferred styles">
+          <div
+            className={styles.chipGroup}
+            role="group"
+            aria-label="Preferred styles"
+          >
             {STYLE_OPTIONS.map((style) => {
               const isSelected = draftStyles.includes(style);
               return (
@@ -150,6 +243,7 @@ export default function PreferencesPage() {
                     isSelected ? styles.chipSelected : ""
                   }`}
                   aria-pressed={isSelected}
+                  disabled={isSaving}
                   onClick={() => toggleStyle(style)}
                 >
                   {isSelected && (
@@ -175,7 +269,11 @@ export default function PreferencesPage() {
           <p className={styles.cardSubtitle}>
             Choose the tones you feel best in.
           </p>
-          <div className={styles.chipGroup} role="group" aria-label="Preferred colors">
+          <div
+            className={styles.chipGroup}
+            role="group"
+            aria-label="Preferred colors"
+          >
             {COLOR_OPTIONS.map((color) => {
               const isSelected = draftColors.includes(color);
               return (
@@ -186,6 +284,7 @@ export default function PreferencesPage() {
                     isSelected ? styles.chipSelected : ""
                   }`}
                   aria-pressed={isSelected}
+                  disabled={isSaving}
                   onClick={() => toggleColor(color)}
                 >
                   {isSelected && (
@@ -211,11 +310,22 @@ export default function PreferencesPage() {
             Previously liked
           </h2>
           <p className={styles.sectionMeta}>
-            Your liked outfits from this session
+            Your liked outfits saved in the database
           </p>
         </div>
 
-        {likedOutfits.length === 0 ? (
+        {feedbackError ? (
+          <div className={styles.emptyLiked} role="alert">
+            <p className={styles.emptyTitle}>{feedbackError}</p>
+            <Button variant="secondary" onClick={() => void refreshFeedback()}>
+              Retry
+            </Button>
+          </div>
+        ) : isLoadingFeedback && likedOutfits.length === 0 ? (
+          <div className={styles.emptyLiked} aria-busy="true">
+            <p className={styles.emptyTitle}>Loading liked outfits…</p>
+          </div>
+        ) : likedOutfits.length === 0 ? (
           <div className={styles.emptyLiked}>
             <p className={styles.emptyTitle}>No liked outfits yet.</p>
             <p className={styles.emptySubtitle}>
@@ -233,7 +343,7 @@ export default function PreferencesPage() {
                 actionLabel="Unlike"
                 mobileLayout="stacked-action"
                 onViewOutfit={() => setDetailOutfitId(liked.id)}
-                onRemove={() => setOutfitFeedback(liked.id, null)}
+                onRemove={() => void handleFeedback(liked.id, null)}
               />
             ))}
           </div>
@@ -256,7 +366,7 @@ export default function PreferencesPage() {
         <Button
           variant="secondary"
           className={styles.resetButton}
-          disabled={feedbackCount === 0}
+          disabled={feedbackCount === 0 || isResetting}
           onClick={() => setIsResetModalOpen(true)}
         >
           Reset learned preferences
@@ -264,8 +374,8 @@ export default function PreferencesPage() {
       </section>
 
       <p className={styles.footerNote}>
-        Preferences are stored in temporary UI state. Recommendations use only
-        the clothes you own.
+        Preferences and feedback are saved to your local database.
+        Recommendations use only the clothes you own.
       </p>
 
       <div className={styles.mobileSaveAction}>
@@ -277,18 +387,23 @@ export default function PreferencesPage() {
             Preferences saved
           </p>
         )}
-        <Button variant="primary" fullWidth onClick={handleSavePreferences}>
-          Save preferences
+        <Button
+          variant="primary"
+          fullWidth
+          disabled={isSaving || isLoadingPreferences}
+          onClick={() => void handleSavePreferences()}
+        >
+          {isSaving ? "Saving…" : "Save preferences"}
         </Button>
       </div>
 
       <ResetConfirmationModal
         isOpen={isResetModalOpen}
-        onCancel={() => setIsResetModalOpen(false)}
-        onConfirm={() => {
-          resetFeedbackHistory();
-          setIsResetModalOpen(false);
+        isResetting={isResetting}
+        onCancel={() => {
+          if (!isResetting) setIsResetModalOpen(false);
         }}
+        onConfirm={() => void handleConfirmReset()}
       />
 
       <OutfitDetail
@@ -307,12 +422,12 @@ export default function PreferencesPage() {
         onClose={() => setDetailOutfitId(null)}
         onToggleSave={() => {
           if (activeDetailOutfit) {
-            toggleSaveOutfit(activeDetailOutfit.id, activeDetailOutfit);
+            void handleToggleSave(activeDetailOutfit.id);
           }
         }}
         onFeedbackChange={(next) => {
           if (activeDetailOutfit) {
-            setOutfitFeedback(activeDetailOutfit.id, next, activeDetailOutfit);
+            void handleFeedback(activeDetailOutfit.id, next);
           }
         }}
       />
@@ -322,12 +437,14 @@ export default function PreferencesPage() {
 
 interface ResetConfirmationModalProps {
   isOpen: boolean;
+  isResetting: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
 function ResetConfirmationModal({
   isOpen,
+  isResetting,
   onCancel,
   onConfirm,
 }: ResetConfirmationModalProps) {
@@ -344,7 +461,7 @@ function ResetConfirmationModal({
     }, 0);
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !isResetting) {
         event.preventDefault();
         onCancel();
       }
@@ -356,7 +473,7 @@ function ResetConfirmationModal({
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [isOpen, onCancel]);
+  }, [isOpen, isResetting, onCancel]);
 
   if (!isOpen) return null;
 
@@ -383,6 +500,7 @@ function ResetConfirmationModal({
             type="button"
             className={styles.modalClose}
             aria-label="Close confirmation"
+            disabled={isResetting}
             onClick={onCancel}
           >
             <X size={18} strokeWidth={1.75} aria-hidden="true" />
@@ -393,11 +511,20 @@ function ResetConfirmationModal({
           saved outfits, and selected styles and colors will remain unchanged.
         </p>
         <div className={styles.modalActions}>
-          <Button ref={cancelButtonRef} variant="secondary" onClick={onCancel}>
+          <Button
+            ref={cancelButtonRef}
+            variant="secondary"
+            disabled={isResetting}
+            onClick={onCancel}
+          >
             Cancel
           </Button>
-          <Button variant="primary" onClick={onConfirm}>
-            Clear feedback history
+          <Button
+            variant="primary"
+            disabled={isResetting}
+            onClick={onConfirm}
+          >
+            {isResetting ? "Clearing…" : "Clear feedback history"}
           </Button>
         </div>
       </div>

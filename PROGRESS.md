@@ -2,16 +2,17 @@
 
 ## Current Phase
 
-**Phase 4.5.1–4.5.2: API Foundation & Wardrobe Integration** — Complete
+**Phase 4.5: Frontend–Backend Integration** — Complete
 
-## Completed Tasks (Phase 4.5.1–4.5.2)
+## Completed Tasks (Phase 4.5)
 
-- [x] Added `.env.example` (`NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`) and centralized typed `apiClient` (`src/services/apiClient.ts`) with `ApiError`, `AbortSignal` support, JSON/multipart handling, and safe versioned image URL resolution
-- [x] Implemented typed wardrobe service (`src/services/wardrobe.ts`) for garment listing, stats, two-step ViT classification (`POST /api/v1/garments/classify` + `POST /api/v1/garments`), metadata updates (`PATCH`), image replacement (`PUT /image`), and deletion (`DELETE`)
-- [x] Refactored `WardrobeContext` (`src/context/WardrobeContext.tsx`) to hydrate garments and wardrobe stats from SQLite via the FastAPI backend on startup, removing `INITIAL_WARDROBE_GARMENTS`
-- [x] Connected `AddClothingModal` (`src/components/AddClothingModal.tsx`) to the live two-step ViT upload workflow with JPEG/PNG/WebP/HEIC support, HEIC browser preview fallback, stale-response cancellation, expired-upload recovery, and duplicate-submit protection
-- [x] Connected `My Wardrobe` (`src/app/wardrobe/page.tsx`) and `Overview` (`src/app/page.tsx`) to live backend search, category filtering, sorting, pagination, and shared state synchronization with empty, loading, and backend-unavailable retry states
-- [x] Verified `22/22` backend pytest tests, `npx tsc --noEmit`, `npm run lint`, `npm run build`, and live Playwright end-to-end integration tests against isolated SQLite + local image storage
+- [x] Added `.env.example` (`NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`) and centralized typed `apiClient` (`src/services/apiClient.ts`) with `ApiError` normalization, `AbortSignal` cancellation, JSON/multipart handling, and safe/versioned image URL resolution
+- [x] Implemented typed API services for all domains: `wardrobe.ts`, `recommendations.ts`, `savedOutfits.ts`, `feedback.ts`, and `preferences.ts`, plus `src/constants/user.ts` replacing runtime mock imports
+- [x] Refactored `WardrobeContext` (`src/context/WardrobeContext.tsx`) to hydrate garments, wardrobe stats, ML-generated recommendations, saved outfits, feedback/liked outfits, and explicit preferences from SQLite via FastAPI on startup
+- [x] Connected `AddClothingModal`, `My Wardrobe`, and `Overview` to live two-step ViT classification (`POST /api/v1/garments/classify` + `POST /api/v1/garments`), metadata editing (`PATCH`), image replacement (`PUT /image`), deletion (`DELETE`), and backend search/filter/sort/pagination
+- [x] Connected `Overview` and `Recommendations` to live ML-ranked outfits (`GET /api/v1/recommendations`, `POST /api/v1/recommendations/generate`) using real compatibility + ranking scores with zero fabricated explanations or mock fallbacks
+- [x] Connected `Saved Outfits` and `Preferences` to persistent endpoints (`/api/v1/saved-outfits`, `/api/v1/feedback`, `/api/v1/preferences`) with empty, loading, error, and retry states
+- [x] Verified `22/22` backend pytest tests, `npx tsc --noEmit`, `npm run lint`, `npm run build`, and full end-to-end Playwright integration tests across all 5 routes against an isolated SQLite DB and storage directory
 
 ## Completed Phases
 
@@ -23,6 +24,8 @@
 - [x] **Phase 2 & 2.1:** Modular PyTorch inference pipeline (`ml/pipelines/`) validated on 8/8 real HEIC images
 - [x] **Phase 1:** Next.js App Router + TypeScript + CSS Modules + Lucide React project foundation
 
-## Upcoming Phases
+## Known Limitations
 
-- **Phase 4.5.3–4.5.4: Recommendations, Saved Outfits, Feedback & Preferences Integration** — Replace remaining mock dependencies in `src/mocks/overview.ts` (`MOCK_FEATURED_OUTFIT`), `src/services/recommendations.ts` (`generateMockRecommendations`), and `src/mocks/savedOutfits.ts` (`INITIAL_SAVED_OUTFITS`) with live `/api/v1/recommendations`, `/api/v1/saved-outfits`, `/api/v1/feedback`, and `/api/v1/preferences` calls.
+- Single-user local application (`LOCAL_USER_PROFILE` in `src/constants/user.ts`); authentication and multi-user accounts are outside current scope.
+- Explicit preferences and like/dislike feedback are persisted in SQLite and do not alter ML compatibility/ranking scores (`0.6 * compatibility_score + 0.4 * ranking_score`).
+- `src/mocks/` files remain in the repository for reference only and are no longer imported by any runtime route or context.

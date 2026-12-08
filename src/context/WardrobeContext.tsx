@@ -9,8 +9,28 @@ import {
   useReducer,
   type ReactNode,
 } from "react";
-import { INITIAL_SAVED_OUTFITS } from "@/mocks/savedOutfits";
 import { getErrorMessage, isAbortError } from "@/services/apiClient";
+import {
+  deleteFeedback,
+  listFeedback,
+  listLikedOutfits,
+  resetAllFeedback,
+  upsertFeedback,
+} from "@/services/feedback";
+import {
+  getPreferences,
+  updatePreferences as updatePreferencesApi,
+} from "@/services/preferences";
+import {
+  generateRecommendations,
+  getRecommendations,
+  type RecommendationResult,
+} from "@/services/recommendations";
+import {
+  listSavedOutfits,
+  saveOutfit,
+  unsaveOutfit,
+} from "@/services/savedOutfits";
 import {
   createGarment,
   deleteGarment,
@@ -40,17 +60,44 @@ function createEmptyStats(): WardrobeStats {
   };
 }
 
+function createEmptyRecommendations(): RecommendationResult {
+  return {
+    featured: null,
+    alternatives: [],
+    missingCategories: [],
+    totalCandidates: 0,
+    evaluatedCandidates: 0,
+    truncated: false,
+    generatedAt: null,
+  };
+}
+
 interface WardrobeState {
   garments: Garment[];
   wardrobeStats: WardrobeStats;
   isLoadingWardrobe: boolean;
   wardrobeError: string | null;
   wardrobeVersion: number;
-  // Remaining mock-backed state for Phase 4.5.3-4.5.4 integration
+
+  recommendations: RecommendationResult;
+  isLoadingRecommendations: boolean;
+  isGeneratingRecommendations: boolean;
+  recommendationsError: string | null;
+
   savedOutfits: SavedOutfit[];
+  savedOutfitsTotal: number;
+  savedOutfitsVersion: number;
+  isLoadingSavedOutfits: boolean;
+  savedOutfitsError: string | null;
+
   outfitFeedback: Record<string, FeedbackState>;
   likedOutfits: LikedOutfit[];
+  isLoadingFeedback: boolean;
+  feedbackError: string | null;
+
   preferences: UserPreferences;
+  isLoadingPreferences: boolean;
+  preferencesError: string | null;
 }
 
 export interface ConfirmGarmentInput {
@@ -76,22 +123,31 @@ type WardrobeAction =
       payload: { garments: Garment[]; stats: WardrobeStats };
     }
   | { type: "WARDROBE_LOAD_ERROR"; payload: { message: string } }
+  | { type: "RECOMMENDATIONS_LOAD_START" }
+  | { type: "RECOMMENDATIONS_GENERATE_START" }
   | {
-      type: "TOGGLE_SAVE_OUTFIT";
-      payload: { outfitId: string; outfit?: Outfit };
+      type: "RECOMMENDATIONS_LOAD_SUCCESS";
+      payload: RecommendationResult;
     }
-  | { type: "REMOVE_SAVED_OUTFIT"; payload: { outfitId: string } }
+  | { type: "RECOMMENDATIONS_LOAD_ERROR"; payload: { message: string } }
+  | { type: "SAVED_LOAD_START" }
   | {
-      type: "SET_OUTFIT_FEEDBACK";
-      payload: { outfitId: string; feedback: FeedbackState; outfit?: Outfit };
+      type: "SAVED_LOAD_SUCCESS";
+      payload: { items: SavedOutfit[]; total: number };
     }
-  | { type: "UPDATE_PREFERENCES"; payload: UserPreferences }
-  | { type: "RESET_FEEDBACK_HISTORY" };
-
-const INITIAL_PREFERENCES: UserPreferences = {
-  styles: ["Minimal", "Casual"],
-  colors: ["Black", "White", "Gray", "Navy"],
-};
+  | { type: "SAVED_LOAD_ERROR"; payload: { message: string } }
+  | { type: "FEEDBACK_LOAD_START" }
+  | {
+      type: "FEEDBACK_LOAD_SUCCESS";
+      payload: {
+        feedbackMap: Record<string, FeedbackState>;
+        likedOutfits: LikedOutfit[];
+      };
+    }
+  | { type: "FEEDBACK_LOAD_ERROR"; payload: { message: string } }
+  | { type: "PREFERENCES_LOAD_START" }
+  | { type: "PREFERENCES_LOAD_SUCCESS"; payload: UserPreferences }
+  | { type: "PREFERENCES_LOAD_ERROR"; payload: { message: string } };
 
 function resolveOutfitGarments(
   outfit: Outfit,
@@ -117,12 +173,7 @@ function wardrobeReducer(
 ): WardrobeState {
   switch (action.type) {
     case "WARDROBE_LOAD_START":
-      return {
-        ...state,
-        isLoadingWardrobe: true,
-        wardrobeError: null,
-      };
-
+      return { ...state, isLoadingWardrobe: true, wardrobeError: null };
     case "WARDROBE_LOAD_SUCCESS":
       return {
         ...state,
@@ -132,7 +183,6 @@ function wardrobeReducer(
         wardrobeError: null,
         wardrobeVersion: state.wardrobeVersion + 1,
       };
-
     case "WARDROBE_LOAD_ERROR":
       return {
         ...state,
@@ -140,91 +190,84 @@ function wardrobeReducer(
         wardrobeError: action.payload.message,
       };
 
-    case "TOGGLE_SAVE_OUTFIT": {
-      const { outfitId, outfit } = action.payload;
-      const exists = state.savedOutfits.some((item) => item.id === outfitId);
-      if (exists) {
-        return {
-          ...state,
-          savedOutfits: state.savedOutfits.filter(
-            (item) => item.id !== outfitId
-          ),
-        };
-      }
-      if (!outfit) {
-        return state;
-      }
-      const nextSaved: SavedOutfit = {
-        id: outfitId,
-        savedAt: new Date().toISOString(),
-        outfit,
-      };
+    case "RECOMMENDATIONS_LOAD_START":
       return {
         ...state,
-        savedOutfits: [nextSaved, ...state.savedOutfits],
+        isLoadingRecommendations: true,
+        recommendationsError: null,
       };
-    }
-
-    case "REMOVE_SAVED_OUTFIT": {
+    case "RECOMMENDATIONS_GENERATE_START":
       return {
         ...state,
-        savedOutfits: state.savedOutfits.filter(
-          (item) => item.id !== action.payload.outfitId
-        ),
+        isGeneratingRecommendations: true,
+        recommendationsError: null,
       };
-    }
-
-    case "SET_OUTFIT_FEEDBACK": {
-      const { outfitId, feedback, outfit } = action.payload;
-      let nextLikedOutfits = state.likedOutfits;
-
-      if (feedback === "like" && outfit) {
-        const alreadyLiked = state.likedOutfits.some(
-          (item) => item.id === outfitId
-        );
-        if (!alreadyLiked) {
-          nextLikedOutfits = [
-            {
-              id: outfitId,
-              likedAt: new Date().toISOString(),
-              outfit,
-            },
-            ...state.likedOutfits,
-          ];
-        }
-      } else {
-        nextLikedOutfits = state.likedOutfits.filter(
-          (item) => item.id !== outfitId
-        );
-      }
-
+    case "RECOMMENDATIONS_LOAD_SUCCESS":
       return {
         ...state,
-        outfitFeedback: {
-          ...state.outfitFeedback,
-          [outfitId]: feedback,
-        },
-        likedOutfits: nextLikedOutfits,
+        recommendations: action.payload,
+        isLoadingRecommendations: false,
+        isGeneratingRecommendations: false,
+        recommendationsError: null,
       };
-    }
-
-    case "UPDATE_PREFERENCES": {
+    case "RECOMMENDATIONS_LOAD_ERROR":
       return {
         ...state,
-        preferences: {
-          styles: [...action.payload.styles],
-          colors: [...action.payload.colors],
-        },
+        isLoadingRecommendations: false,
+        isGeneratingRecommendations: false,
+        recommendationsError: action.payload.message,
       };
-    }
 
-    case "RESET_FEEDBACK_HISTORY": {
+    case "SAVED_LOAD_START":
+      return { ...state, isLoadingSavedOutfits: true, savedOutfitsError: null };
+    case "SAVED_LOAD_SUCCESS":
       return {
         ...state,
-        outfitFeedback: {},
-        likedOutfits: [],
+        savedOutfits: action.payload.items,
+        savedOutfitsTotal: action.payload.total,
+        savedOutfitsVersion: state.savedOutfitsVersion + 1,
+        isLoadingSavedOutfits: false,
+        savedOutfitsError: null,
       };
-    }
+    case "SAVED_LOAD_ERROR":
+      return {
+        ...state,
+        isLoadingSavedOutfits: false,
+        savedOutfitsError: action.payload.message,
+      };
+
+    case "FEEDBACK_LOAD_START":
+      return { ...state, isLoadingFeedback: true, feedbackError: null };
+    case "FEEDBACK_LOAD_SUCCESS":
+      return {
+        ...state,
+        outfitFeedback: action.payload.feedbackMap,
+        likedOutfits: action.payload.likedOutfits,
+        isLoadingFeedback: false,
+        feedbackError: null,
+      };
+    case "FEEDBACK_LOAD_ERROR":
+      return {
+        ...state,
+        isLoadingFeedback: false,
+        feedbackError: action.payload.message,
+      };
+
+    case "PREFERENCES_LOAD_START":
+      return { ...state, isLoadingPreferences: true, preferencesError: null };
+    case "PREFERENCES_LOAD_SUCCESS":
+      return {
+        ...state,
+        preferences: action.payload,
+        isLoadingPreferences: false,
+        preferencesError: null,
+      };
+    case "PREFERENCES_LOAD_ERROR":
+      return {
+        ...state,
+        isLoadingPreferences: false,
+        preferencesError: action.payload.message,
+      };
 
     default:
       return state;
@@ -243,21 +286,40 @@ interface WardrobeContextValue {
   confirmGarment: (input: ConfirmGarmentInput) => Promise<Garment>;
   updateGarment: (input: UpdateGarmentInput) => Promise<Garment>;
   removeGarment: (id: string) => Promise<void>;
-  // Remaining mock-backed state for Phase 4.5.3-4.5.4 integration
+
+  recommendations: RecommendationResult;
+  isLoadingRecommendations: boolean;
+  isGeneratingRecommendations: boolean;
+  recommendationsError: string | null;
+  refreshRecommendations: () => Promise<void>;
+  generateOutfits: () => Promise<RecommendationResult>;
+
   savedOutfits: SavedOutfit[];
   savedOutfitIds: string[];
+  savedOutfitsTotal: number;
+  savedOutfitsVersion: number;
+  isLoadingSavedOutfits: boolean;
+  savedOutfitsError: string | null;
+  refreshSavedOutfits: () => Promise<void>;
+  toggleSaveOutfit: (outfitId: string) => Promise<void>;
+  removeSavedOutfit: (outfitId: string) => Promise<void>;
+
   outfitFeedback: Record<string, FeedbackState>;
   likedOutfits: LikedOutfit[];
-  preferences: UserPreferences;
-  toggleSaveOutfit: (outfitId: string, outfit?: Outfit) => void;
-  removeSavedOutfit: (outfitId: string) => void;
+  isLoadingFeedback: boolean;
+  feedbackError: string | null;
+  refreshFeedback: () => Promise<void>;
   setOutfitFeedback: (
     outfitId: string,
-    feedback: FeedbackState,
-    outfit?: Outfit
-  ) => void;
-  updatePreferences: (next: UserPreferences) => void;
-  resetFeedbackHistory: () => void;
+    feedback: FeedbackState
+  ) => Promise<void>;
+  resetFeedbackHistory: () => Promise<void>;
+
+  preferences: UserPreferences;
+  isLoadingPreferences: boolean;
+  preferencesError: string | null;
+  refreshPreferences: () => Promise<void>;
+  updatePreferences: (next: UserPreferences) => Promise<UserPreferences>;
 }
 
 const WardrobeContext = createContext<WardrobeContextValue | null>(null);
@@ -269,10 +331,26 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     isLoadingWardrobe: true,
     wardrobeError: null,
     wardrobeVersion: 0,
-    savedOutfits: INITIAL_SAVED_OUTFITS,
+
+    recommendations: createEmptyRecommendations(),
+    isLoadingRecommendations: true,
+    isGeneratingRecommendations: false,
+    recommendationsError: null,
+
+    savedOutfits: [],
+    savedOutfitsTotal: 0,
+    savedOutfitsVersion: 0,
+    isLoadingSavedOutfits: true,
+    savedOutfitsError: null,
+
     outfitFeedback: {},
     likedOutfits: [],
-    preferences: INITIAL_PREFERENCES,
+    isLoadingFeedback: true,
+    feedbackError: null,
+
+    preferences: { styles: [], colors: [] },
+    isLoadingPreferences: true,
+    preferencesError: null,
   });
 
   const refreshWardrobe = useCallback(async (signal?: AbortSignal) => {
@@ -284,15 +362,10 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       ]);
       dispatch({
         type: "WARDROBE_LOAD_SUCCESS",
-        payload: {
-          garments: listResult.items,
-          stats,
-        },
+        payload: { garments: listResult.items, stats },
       });
     } catch (error) {
-      if (isAbortError(error)) {
-        return;
-      }
+      if (isAbortError(error)) return;
       dispatch({
         type: "WARDROBE_LOAD_ERROR",
         payload: {
@@ -305,11 +378,131 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const refreshRecommendations = useCallback(async (signal?: AbortSignal) => {
+    dispatch({ type: "RECOMMENDATIONS_LOAD_START" });
+    try {
+      const result = await getRecommendations(10, signal);
+      dispatch({ type: "RECOMMENDATIONS_LOAD_SUCCESS", payload: result });
+    } catch (error) {
+      if (isAbortError(error)) return;
+      dispatch({
+        type: "RECOMMENDATIONS_LOAD_ERROR",
+        payload: {
+          message: getErrorMessage(
+            error,
+            "Unable to load outfit recommendations from the backend."
+          ),
+        },
+      });
+    }
+  }, []);
+
+  const generateOutfits = useCallback(async (): Promise<RecommendationResult> => {
+    dispatch({ type: "RECOMMENDATIONS_GENERATE_START" });
+    try {
+      const result = await generateRecommendations(10);
+      dispatch({ type: "RECOMMENDATIONS_LOAD_SUCCESS", payload: result });
+      return result;
+    } catch (error) {
+      dispatch({
+        type: "RECOMMENDATIONS_LOAD_ERROR",
+        payload: {
+          message: getErrorMessage(
+            error,
+            "Unable to generate outfit recommendations right now."
+          ),
+        },
+      });
+      throw error;
+    }
+  }, []);
+
+  const refreshSavedOutfits = useCallback(async (signal?: AbortSignal) => {
+    dispatch({ type: "SAVED_LOAD_START" });
+    try {
+      const result = await listSavedOutfits(
+        { sort: "recent", offset: 0, limit: 100 },
+        signal
+      );
+      dispatch({
+        type: "SAVED_LOAD_SUCCESS",
+        payload: { items: result.items, total: result.total },
+      });
+    } catch (error) {
+      if (isAbortError(error)) return;
+      dispatch({
+        type: "SAVED_LOAD_ERROR",
+        payload: {
+          message: getErrorMessage(
+            error,
+            "Unable to load saved outfits from the backend."
+          ),
+        },
+      });
+    }
+  }, []);
+
+  const refreshFeedback = useCallback(async (signal?: AbortSignal) => {
+    dispatch({ type: "FEEDBACK_LOAD_START" });
+    try {
+      const [feedbackMap, likedOutfits] = await Promise.all([
+        listFeedback(signal),
+        listLikedOutfits(signal),
+      ]);
+      dispatch({
+        type: "FEEDBACK_LOAD_SUCCESS",
+        payload: { feedbackMap, likedOutfits },
+      });
+    } catch (error) {
+      if (isAbortError(error)) return;
+      dispatch({
+        type: "FEEDBACK_LOAD_ERROR",
+        payload: {
+          message: getErrorMessage(
+            error,
+            "Unable to load outfit feedback from the backend."
+          ),
+        },
+      });
+    }
+  }, []);
+
+  const refreshPreferences = useCallback(async (signal?: AbortSignal) => {
+    dispatch({ type: "PREFERENCES_LOAD_START" });
+    try {
+      const prefs = await getPreferences(signal);
+      dispatch({ type: "PREFERENCES_LOAD_SUCCESS", payload: prefs });
+    } catch (error) {
+      if (isAbortError(error)) return;
+      dispatch({
+        type: "PREFERENCES_LOAD_ERROR",
+        payload: {
+          message: getErrorMessage(
+            error,
+            "Unable to load preferences from the backend."
+          ),
+        },
+      });
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
-    void refreshWardrobe(controller.signal);
+    void Promise.all([
+      refreshWardrobe(controller.signal),
+      refreshRecommendations(controller.signal),
+      refreshSavedOutfits(controller.signal),
+      refreshFeedback(controller.signal),
+      refreshPreferences(controller.signal),
+    ]);
     return () => controller.abort();
-  }, [refreshWardrobe]);
+  }, [
+    refreshWardrobe,
+    refreshRecommendations,
+    refreshSavedOutfits,
+    refreshFeedback,
+    refreshPreferences,
+  ]);
 
   const confirmGarment = useCallback(
     async (input: ConfirmGarmentInput): Promise<Garment> => {
@@ -320,10 +513,10 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         ml_category: input.mlCategory,
         color: input.color?.trim() || null,
       });
-      await refreshWardrobe();
+      await Promise.all([refreshWardrobe(), refreshRecommendations()]);
       return created;
     },
-    [refreshWardrobe]
+    [refreshWardrobe, refreshRecommendations]
   );
 
   const updateGarment = useCallback(
@@ -339,18 +532,87 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         updated = await replaceGarmentImage(input.id, input.imageFile);
       }
 
-      await refreshWardrobe();
+      await Promise.all([
+        refreshWardrobe(),
+        refreshRecommendations(),
+        refreshSavedOutfits(),
+        refreshFeedback(),
+      ]);
       return updated;
     },
-    [refreshWardrobe]
+    [
+      refreshWardrobe,
+      refreshRecommendations,
+      refreshSavedOutfits,
+      refreshFeedback,
+    ]
   );
 
   const removeGarment = useCallback(
     async (id: string): Promise<void> => {
       await deleteGarment(id);
-      await refreshWardrobe();
+      await Promise.all([
+        refreshWardrobe(),
+        refreshRecommendations(),
+        refreshSavedOutfits(),
+        refreshFeedback(),
+      ]);
     },
-    [refreshWardrobe]
+    [
+      refreshWardrobe,
+      refreshRecommendations,
+      refreshSavedOutfits,
+      refreshFeedback,
+    ]
+  );
+
+  const toggleSaveOutfit = useCallback(
+    async (outfitId: string): Promise<void> => {
+      const isCurrentlySaved = state.savedOutfits.some(
+        (item) => item.id === outfitId
+      );
+      if (isCurrentlySaved) {
+        await unsaveOutfit(outfitId);
+      } else {
+        await saveOutfit(outfitId);
+      }
+      await refreshSavedOutfits();
+    },
+    [state.savedOutfits, refreshSavedOutfits]
+  );
+
+  const removeSavedOutfit = useCallback(
+    async (outfitId: string): Promise<void> => {
+      await unsaveOutfit(outfitId);
+      await refreshSavedOutfits();
+    },
+    [refreshSavedOutfits]
+  );
+
+  const setOutfitFeedback = useCallback(
+    async (outfitId: string, feedback: FeedbackState): Promise<void> => {
+      if (feedback === null) {
+        await deleteFeedback(outfitId);
+      } else {
+        await upsertFeedback(outfitId, feedback);
+      }
+      await refreshFeedback();
+    },
+    [refreshFeedback]
+  );
+
+  const resetFeedbackHistory = useCallback(async (): Promise<void> => {
+    await resetAllFeedback();
+    await refreshFeedback();
+  }, [refreshFeedback]);
+
+  const updatePreferences = useCallback(
+    async (next: UserPreferences): Promise<UserPreferences> => {
+      const saved = await updatePreferencesApi(next);
+      dispatch({ type: "PREFERENCES_LOAD_SUCCESS", payload: saved });
+      return saved;
+    },
+    []
   );
 
   const value = useMemo<WardrobeContextValue>(() => {
@@ -374,6 +636,16 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     }
 
     const recentGarments = state.garments.slice(0, 4);
+
+    const resolvedRecommendations: RecommendationResult = {
+      ...state.recommendations,
+      featured: state.recommendations.featured
+        ? resolveOutfitGarments(state.recommendations.featured, garmentMap)
+        : null,
+      alternatives: state.recommendations.alternatives.map((outfit) =>
+        resolveOutfitGarments(outfit, garmentMap)
+      ),
+    };
 
     const resolvedSavedOutfits: SavedOutfit[] = state.savedOutfits.map(
       (saved) => ({
@@ -403,41 +675,54 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       confirmGarment,
       updateGarment,
       removeGarment,
+
+      recommendations: resolvedRecommendations,
+      isLoadingRecommendations: state.isLoadingRecommendations,
+      isGeneratingRecommendations: state.isGeneratingRecommendations,
+      recommendationsError: state.recommendationsError,
+      refreshRecommendations: () => refreshRecommendations(),
+      generateOutfits,
+
       savedOutfits: resolvedSavedOutfits,
       savedOutfitIds,
+      savedOutfitsTotal: state.savedOutfitsTotal,
+      savedOutfitsVersion: state.savedOutfitsVersion,
+      isLoadingSavedOutfits: state.isLoadingSavedOutfits,
+      savedOutfitsError: state.savedOutfitsError,
+      refreshSavedOutfits: () => refreshSavedOutfits(),
+      toggleSaveOutfit,
+      removeSavedOutfit,
+
       outfitFeedback: state.outfitFeedback,
       likedOutfits: resolvedLikedOutfits,
+      isLoadingFeedback: state.isLoadingFeedback,
+      feedbackError: state.feedbackError,
+      refreshFeedback: () => refreshFeedback(),
+      setOutfitFeedback,
+      resetFeedbackHistory,
+
       preferences: state.preferences,
-      toggleSaveOutfit: (outfitId, outfit) =>
-        dispatch({
-          type: "TOGGLE_SAVE_OUTFIT",
-          payload: { outfitId, outfit },
-        }),
-      removeSavedOutfit: (outfitId) =>
-        dispatch({ type: "REMOVE_SAVED_OUTFIT", payload: { outfitId } }),
-      setOutfitFeedback: (outfitId, feedback, outfit) =>
-        dispatch({
-          type: "SET_OUTFIT_FEEDBACK",
-          payload: { outfitId, feedback, outfit },
-        }),
-      updatePreferences: (payload) =>
-        dispatch({ type: "UPDATE_PREFERENCES", payload }),
-      resetFeedbackHistory: () => dispatch({ type: "RESET_FEEDBACK_HISTORY" }),
+      isLoadingPreferences: state.isLoadingPreferences,
+      preferencesError: state.preferencesError,
+      refreshPreferences: () => refreshPreferences(),
+      updatePreferences,
     };
   }, [
-    state.garments,
-    state.wardrobeStats,
-    state.isLoadingWardrobe,
-    state.wardrobeError,
-    state.wardrobeVersion,
-    state.savedOutfits,
-    state.outfitFeedback,
-    state.likedOutfits,
-    state.preferences,
+    state,
     refreshWardrobe,
     confirmGarment,
     updateGarment,
     removeGarment,
+    refreshRecommendations,
+    generateOutfits,
+    refreshSavedOutfits,
+    toggleSaveOutfit,
+    removeSavedOutfit,
+    refreshFeedback,
+    setOutfitFeedback,
+    resetFeedbackHistory,
+    refreshPreferences,
+    updatePreferences,
   ]);
 
   return (

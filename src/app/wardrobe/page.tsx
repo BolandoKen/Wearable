@@ -10,7 +10,7 @@ import { Button } from "@/components/Button";
 import { GarmentCard } from "@/components/GarmentCard";
 import { useWardrobe } from "@/context/WardrobeContext";
 import { AppShell } from "@/layouts/AppShell";
-import { MOCK_USER_PROFILE } from "@/mocks/overview";
+import { LOCAL_USER_PROFILE } from "@/constants/user";
 import { getErrorMessage, isAbortError } from "@/services/apiClient";
 import { listGarments } from "@/services/wardrobe";
 import type {
@@ -171,8 +171,8 @@ export default function WardrobePage() {
   return (
     <AppShell
       activeNav="wardrobe"
-      userName={MOCK_USER_PROFILE.fullName}
-      accountLabel={MOCK_USER_PROFILE.accountLabel}
+      userName={LOCAL_USER_PROFILE.fullName}
+      accountLabel={LOCAL_USER_PROFILE.accountLabel}
     >
       <header className={styles.pageHeader}>
         <div className={styles.headingGroup}>

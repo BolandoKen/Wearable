@@ -1,65 +1,88 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/Button";
 import { FeaturedOutfit } from "@/components/FeaturedOutfit";
 import { OutfitDetail } from "@/components/OutfitDetail";
 import { OutfitRecommendationCard } from "@/components/OutfitRecommendationCard";
+import { LOCAL_USER_PROFILE } from "@/constants/user";
 import { useWardrobe } from "@/context/WardrobeContext";
 import { AppShell } from "@/layouts/AppShell";
-import { MOCK_USER_PROFILE } from "@/mocks/overview";
-import {
-  fetchOutfitRecommendations,
-  generateMockRecommendations,
-} from "@/services/recommendations";
-import type { Outfit } from "@/types/wardrobe";
+import { getErrorMessage } from "@/services/apiClient";
+import type { FeedbackState, Outfit } from "@/types/wardrobe";
 import styles from "./page.module.css";
 
 export default function RecommendationsPage() {
   const {
-    garments,
+    recommendations,
+    isLoadingRecommendations,
+    isGeneratingRecommendations,
+    recommendationsError,
+    refreshRecommendations,
+    generateOutfits,
     savedOutfitIds,
     outfitFeedback,
     toggleSaveOutfit,
     setOutfitFeedback,
   } = useWardrobe();
 
-  const [rotationSeed, setRotationSeed] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [detailOutfit, setDetailOutfit] = useState<Outfit | null>(null);
-
-  const result = useMemo(
-    () => generateMockRecommendations(garments, rotationSeed),
-    [garments, rotationSeed]
-  );
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [detailOutfitId, setDetailOutfitId] = useState<string | null>(null);
 
   const handleGenerate = async () => {
-    const nextSeed = rotationSeed + 1;
-    setIsLoading(true);
-    setErrorMessage(null);
+    setActionError(null);
     try {
-      await fetchOutfitRecommendations(garments, nextSeed);
-      setRotationSeed(nextSeed);
-    } catch {
-      setErrorMessage(
-        "Unable to load outfit recommendations right now. Please try again."
+      await generateOutfits();
+    } catch (error) {
+      setActionError(
+        getErrorMessage(
+          error,
+          "Unable to generate outfit recommendations right now. Please try again."
+        )
       );
-    } finally {
-      setIsLoading(false);
     }
   };
 
-  const featured = result.featured;
-  const alternatives = result.alternatives;
-  const missingCategories = result.missingCategories;
+  const handleToggleSave = async (outfitId: string) => {
+    setActionError(null);
+    try {
+      await toggleSaveOutfit(outfitId);
+    } catch (error) {
+      setActionError(getErrorMessage(error, "Unable to update saved outfit."));
+    }
+  };
+
+  const handleFeedback = async (outfitId: string, next: FeedbackState) => {
+    setActionError(null);
+    try {
+      await setOutfitFeedback(outfitId, next);
+    } catch (error) {
+      setActionError(
+        getErrorMessage(error, "Unable to save outfit feedback.")
+      );
+    }
+  };
+
+  const featured = recommendations.featured;
+  const alternatives = recommendations.alternatives.slice(0, 3);
+  const missingCategories = recommendations.missingCategories;
+
+  const allDisplayed: Outfit[] = featured
+    ? [featured, ...recommendations.alternatives]
+    : [];
+  const detailOutfit = detailOutfitId
+    ? (allDisplayed.find((item) => item.id === detailOutfitId) ?? null)
+    : null;
+
+  const isBusy = isLoadingRecommendations || isGeneratingRecommendations;
+  const effectiveError = actionError ?? recommendationsError;
 
   return (
     <AppShell
       activeNav="recommendations"
-      userName={MOCK_USER_PROFILE.fullName}
-      accountLabel={MOCK_USER_PROFILE.accountLabel}
+      userName={LOCAL_USER_PROFILE.fullName}
+      accountLabel={LOCAL_USER_PROFILE.accountLabel}
     >
       <header className={styles.pageHeader}>
         <div className={styles.headingGroup}>
@@ -73,25 +96,33 @@ export default function RecommendationsPage() {
           <Button
             variant="primary"
             className={styles.generateButton}
-            disabled={isLoading}
+            disabled={isBusy}
             onClick={() => void handleGenerate()}
           >
-            {isLoading ? "Generating…" : "Generate Outfits"}
+            {isGeneratingRecommendations ? "Generating…" : "Generate Outfits"}
           </Button>
         </div>
       </header>
 
-      {errorMessage ? (
+      {effectiveError ? (
         <div className={styles.stateBox} role="alert">
-          <p className={styles.stateTitle}>{errorMessage}</p>
-          <Button variant="secondary" onClick={() => void handleGenerate()}>
+          <p className={styles.stateTitle}>{effectiveError}</p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setActionError(null);
+              void refreshRecommendations();
+            }}
+          >
             Retry
           </Button>
         </div>
-      ) : isLoading ? (
+      ) : isBusy ? (
         <div className={styles.stateBox} aria-busy="true">
           <p className={styles.stateTitle}>
-            Preparing outfit recommendations from your wardrobe…
+            {isGeneratingRecommendations
+              ? "Scoring outfit combinations from your wardrobe…"
+              : "Loading outfit recommendations…"}
           </p>
         </div>
       ) : missingCategories.length > 0 || !featured ? (
@@ -99,15 +130,21 @@ export default function RecommendationsPage() {
           <p className={styles.stateTitle}>
             {missingCategories.length > 0
               ? `Add at least one item in ${missingCategories.join(", ")} to generate outfits.`
-              : "No outfit combinations could be generated from your current wardrobe."}
+              : "No outfit recommendations generated yet."}
           </p>
           <p className={styles.stateSubtitle}>
-            Each outfit combination currently requires one Top, one Bottom, and
-            one pair of Shoes.
+            Each outfit combination requires one Top, one Bottom, and one pair
+            of Shoes.
           </p>
-          <Link href="/wardrobe" className={styles.wardrobeLink}>
-            Go to My Wardrobe →
-          </Link>
+          {missingCategories.length > 0 ? (
+            <Link href="/wardrobe" className={styles.wardrobeLink}>
+              Go to My Wardrobe →
+            </Link>
+          ) : (
+            <Button variant="primary" onClick={() => void handleGenerate()}>
+              Generate Outfits
+            </Button>
+          )}
         </div>
       ) : (
         <>
@@ -120,7 +157,7 @@ export default function RecommendationsPage() {
                 Picked for you
               </h2>
               <p className={styles.sectionMeta}>
-                Based on your wardrobe &amp; preferences
+                Ranked from your wardrobe items
               </p>
             </div>
 
@@ -129,10 +166,10 @@ export default function RecommendationsPage() {
               variant="recommendation"
               isSaved={savedOutfitIds.includes(featured.id)}
               feedback={outfitFeedback[featured.id] ?? null}
-              onViewOutfit={() => setDetailOutfit(featured)}
-              onToggleSave={() => toggleSaveOutfit(featured.id, featured)}
+              onViewOutfit={() => setDetailOutfitId(featured.id)}
+              onToggleSave={() => void handleToggleSave(featured.id)}
               onFeedbackChange={(next) =>
-                setOutfitFeedback(featured.id, next, featured)
+                void handleFeedback(featured.id, next)
               }
             />
           </section>
@@ -158,8 +195,8 @@ export default function RecommendationsPage() {
                     key={outfit.id}
                     outfit={outfit}
                     isSaved={savedOutfitIds.includes(outfit.id)}
-                    onViewOutfit={() => setDetailOutfit(outfit)}
-                    onToggleSave={() => toggleSaveOutfit(outfit.id, outfit)}
+                    onViewOutfit={() => setDetailOutfitId(outfit.id)}
+                    onToggleSave={() => void handleToggleSave(outfit.id)}
                   />
                 ))}
               </div>
@@ -167,9 +204,8 @@ export default function RecommendationsPage() {
           )}
 
           <p className={styles.footerNote}>
-            Placeholder recommendations from your local wardrobe state. Likes
-            and dislikes are stored in temporary UI state until backend
-            integration.
+            Outfits are scored from your wardrobe using the compatibility and
+            ranking models. Likes and dislikes are saved to your history.
           </p>
         </>
       )}
@@ -183,13 +219,16 @@ export default function RecommendationsPage() {
         feedback={
           detailOutfit ? (outfitFeedback[detailOutfit.id] ?? null) : null
         }
-        onClose={() => setDetailOutfit(null)}
+        onClose={() => setDetailOutfitId(null)}
         onToggleSave={() => {
-          if (detailOutfit) toggleSaveOutfit(detailOutfit.id, detailOutfit);
+          if (detailOutfit) {
+            void handleToggleSave(detailOutfit.id);
+          }
         }}
         onFeedbackChange={(next) => {
-          if (detailOutfit)
-            setOutfitFeedback(detailOutfit.id, next, detailOutfit);
+          if (detailOutfit) {
+            void handleFeedback(detailOutfit.id, next);
+          }
         }}
       />
     </AppShell>

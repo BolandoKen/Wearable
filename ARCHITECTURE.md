@@ -60,8 +60,9 @@ Wearable/
 │   ├── context/              # Shared React Context + reducer state (WardrobeContext)
 │   ├── hooks/                # Custom React hooks
 │   ├── layouts/              # Page and section layout wrappers (AppShell)
-│   ├── mocks/                # Remaining mock outfit/profile data (overview.ts, savedOutfits.ts)
-│   ├── services/             # Typed API client (apiClient.ts), wardrobe.ts, and recommendations.ts
+│   ├── constants/            # Static single-user local profile metadata (user.ts)
+│   ├── mocks/                # Legacy Phase 3 mock fixtures (unused at runtime)
+│   ├── services/             # Typed API client & domain services (apiClient, wardrobe, recommendations, savedOutfits, feedback, preferences)
 │   ├── styles/               # Global design tokens and typography
 │   │   ├── tokens.css
 │   │   └── typography.css
@@ -92,9 +93,8 @@ Wearable/
    - `src/styles/tokens.css` and `src/styles/typography.css` are imported at the top of `src/app/globals.css` as empty placeholders until Figma tokens are extracted.
 
 3. **Decoupled Service & API Client Layers**
-   - `src/services/apiClient.ts` provides centralized `fetch` handling, `AbortSignal` cancellation, typed `ApiError` normalization, and versioned backend image URL resolution configured via `NEXT_PUBLIC_API_BASE_URL`.
-   - `src/services/wardrobe.ts` connects `WardrobeContext`, `AddClothingModal`, `My Wardrobe`, and `Overview` to `/api/v1/garments` with SQLite as the persistent source of truth.
-   - `src/mocks/` (`overview.ts`, `savedOutfits.ts`) and `src/services/recommendations.ts` remain isolated for Phase 4.5.3–4.5.4 outfit integration.
+   - `src/services/apiClient.ts` provides centralized `fetch` handling, `AbortSignal` cancellation, typed `ApiError` normalization, and image URL resolution configured via `NEXT_PUBLIC_API_BASE_URL`.
+   - `src/services/` (`wardrobe.ts`, `recommendations.ts`, `savedOutfits.ts`, `feedback.ts`, `preferences.ts`) connects all five Next.js App Router pages and `WardrobeContext` to the FastAPI backend with SQLite as the single source of truth.
 
 4. **Co-located `backend/` and `ml/` Workspaces**
    - Top-level `backend/` and `ml/` directories prepare the repository for Python/FastAPI and PyTorch integration without coupling their tooling or dependencies to the Node.js frontend build.

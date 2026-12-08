@@ -2,68 +2,96 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/Button";
 import { FeaturedOutfit } from "@/components/FeaturedOutfit";
 import { GarmentCard } from "@/components/GarmentCard";
 import { OutfitDetail } from "@/components/OutfitDetail";
 import { SavedOutfitPreview } from "@/components/SavedOutfitPreview";
 import { WardrobeSummary } from "@/components/WardrobeSummary";
+import { LOCAL_USER_PROFILE } from "@/constants/user";
 import { useWardrobe } from "@/context/WardrobeContext";
 import { AppShell } from "@/layouts/AppShell";
-import {
-  MOCK_FEATURED_OUTFIT,
-  MOCK_USER_PROFILE,
-} from "@/mocks/overview";
+import { getErrorMessage } from "@/services/apiClient";
 import styles from "./page.module.css";
 
 export default function OverviewPage() {
   const router = useRouter();
   const {
-    garments,
     recentGarments,
     wardrobeStats,
     isLoadingWardrobe,
     wardrobeError,
     refreshWardrobe,
+    recommendations,
+    isLoadingRecommendations,
+    isGeneratingRecommendations,
+    recommendationsError,
+    refreshRecommendations,
+    generateOutfits,
     savedOutfits,
     savedOutfitIds,
     outfitFeedback,
     toggleSaveOutfit,
     setOutfitFeedback,
   } = useWardrobe();
+
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const featuredOutfit = useMemo(() => {
-    const garmentMap = new Map(garments.map((g) => [g.id, g]));
-    return {
-      ...MOCK_FEATURED_OUTFIT,
-      garments: MOCK_FEATURED_OUTFIT.garments.map((snapshot) => {
-        const live = garmentMap.get(snapshot.id);
-        if (live) return live;
-        return {
-          ...snapshot,
-          addedLabel: "Removed from wardrobe",
-          placeholderLabel: `${snapshot.category.toUpperCase()}\nREMOVED`,
-        };
-      }),
-    };
-  }, [garments]);
+  const featuredOutfit = recommendations.featured;
+  const isFeaturedSaved = featuredOutfit
+    ? savedOutfitIds.includes(featuredOutfit.id)
+    : false;
+  const featuredFeedback = featuredOutfit
+    ? (outfitFeedback[featuredOutfit.id] ?? null)
+    : null;
 
-  const isFeaturedSaved = savedOutfitIds.includes(featuredOutfit.id);
-  const featuredFeedback = outfitFeedback[featuredOutfit.id] ?? null;
+  const handleGenerateOutfit = async () => {
+    setActionError(null);
+    try {
+      await generateOutfits();
+    } catch (error) {
+      setActionError(
+        getErrorMessage(error, "Unable to generate outfit recommendations.")
+      );
+    }
+  };
+
+  const handleToggleSave = async (outfitId: string) => {
+    setActionError(null);
+    try {
+      await toggleSaveOutfit(outfitId);
+    } catch (error) {
+      setActionError(getErrorMessage(error, "Unable to update saved outfit."));
+    }
+  };
+
+  const handleFeedback = async (
+    outfitId: string,
+    next: "like" | "dislike" | null
+  ) => {
+    setActionError(null);
+    try {
+      await setOutfitFeedback(outfitId, next);
+    } catch (error) {
+      setActionError(
+        getErrorMessage(error, "Unable to update outfit feedback.")
+      );
+    }
+  };
 
   return (
     <AppShell
       activeNav="overview"
-      userName={MOCK_USER_PROFILE.fullName}
-      accountLabel={MOCK_USER_PROFILE.accountLabel}
+      userName={LOCAL_USER_PROFILE.fullName}
+      accountLabel={LOCAL_USER_PROFILE.accountLabel}
     >
       <header className={styles.pageHeader}>
         <div className={styles.greeting}>
           <p className={styles.eyebrow}>YOUR EVERYDAY, RECONSIDERED</p>
           <h1 className={styles.headline}>
-            Good morning, {MOCK_USER_PROFILE.firstName}.
+            Good morning, {LOCAL_USER_PROFILE.firstName}.
           </h1>
           <p className={styles.subheadline}>
             Fresh combinations. Already in your wardrobe.
@@ -73,12 +101,22 @@ export default function OverviewPage() {
           <Button
             variant="primary"
             className={styles.generateButton}
+            disabled={isGeneratingRecommendations}
             onClick={() => router.push("/recommendations")}
           >
             Generate Outfit
           </Button>
         </div>
       </header>
+
+      {actionError && (
+        <div className={styles.statusBox} role="alert">
+          <p className={styles.statusText}>{actionError}</p>
+          <Button variant="secondary" onClick={() => setActionError(null)}>
+            Dismiss
+          </Button>
+        </div>
+      )}
 
       <section className={styles.section} aria-labelledby="today-outfit-heading">
         <div className={styles.sectionHeader}>
@@ -93,14 +131,55 @@ export default function OverviewPage() {
           </Link>
         </div>
 
-        <FeaturedOutfit
-          outfit={featuredOutfit}
-          isSaved={isFeaturedSaved}
-          onViewOutfit={() => setIsDetailOpen(true)}
-          onToggleSave={() =>
-            toggleSaveOutfit(featuredOutfit.id, featuredOutfit)
-          }
-        />
+        {recommendationsError ? (
+          <div className={styles.statusBox} role="alert">
+            <p className={styles.statusText}>{recommendationsError}</p>
+            <Button
+              variant="secondary"
+              onClick={() => void refreshRecommendations()}
+            >
+              Retry
+            </Button>
+          </div>
+        ) : isLoadingRecommendations || isGeneratingRecommendations ? (
+          <div className={styles.statusBox} aria-busy="true">
+            <p className={styles.statusText}>
+              {isGeneratingRecommendations
+                ? "Generating outfit recommendations…"
+                : "Loading today’s outfit…"}
+            </p>
+          </div>
+        ) : !featuredOutfit ? (
+          <div className={styles.statusBox}>
+            <p className={styles.statusText}>
+              {recommendations.missingCategories.length > 0
+                ? `Add at least one item in ${recommendations.missingCategories.join(", ")} to generate an outfit for today.`
+                : "No ranked outfit is generated yet from your current wardrobe."}
+            </p>
+            {recommendations.missingCategories.length > 0 ? (
+              <Button
+                variant="secondary"
+                onClick={() => router.push("/wardrobe")}
+              >
+                Go to My Wardrobe
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                onClick={() => void handleGenerateOutfit()}
+              >
+                Generate Outfit
+              </Button>
+            )}
+          </div>
+        ) : (
+          <FeaturedOutfit
+            outfit={featuredOutfit}
+            isSaved={isFeaturedSaved}
+            onViewOutfit={() => setIsDetailOpen(true)}
+            onToggleSave={() => void handleToggleSave(featuredOutfit.id)}
+          />
+        )}
 
         <Link
           href="/recommendations"
@@ -173,12 +252,16 @@ export default function OverviewPage() {
         isSaved={isFeaturedSaved}
         feedback={featuredFeedback}
         onClose={() => setIsDetailOpen(false)}
-        onToggleSave={() =>
-          toggleSaveOutfit(featuredOutfit.id, featuredOutfit)
-        }
-        onFeedbackChange={(next) =>
-          setOutfitFeedback(featuredOutfit.id, next, featuredOutfit)
-        }
+        onToggleSave={() => {
+          if (featuredOutfit) {
+            void handleToggleSave(featuredOutfit.id);
+          }
+        }}
+        onFeedbackChange={(next) => {
+          if (featuredOutfit) {
+            void handleFeedback(featuredOutfit.id, next);
+          }
+        }}
       />
     </AppShell>
   );
