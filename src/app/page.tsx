@@ -13,7 +13,6 @@ import { useWardrobe } from "@/context/WardrobeContext";
 import { AppShell } from "@/layouts/AppShell";
 import {
   MOCK_FEATURED_OUTFIT,
-  MOCK_SAVED_OUTFIT_PREVIEW,
   MOCK_USER_PROFILE,
 } from "@/mocks/overview";
 import styles from "./page.module.css";
@@ -23,6 +22,7 @@ export default function OverviewPage() {
   const {
     recentGarments,
     wardrobeStats,
+    savedOutfits,
     savedOutfitIds,
     outfitFeedback,
     toggleSaveOutfit,
@@ -77,7 +77,9 @@ export default function OverviewPage() {
           outfit={MOCK_FEATURED_OUTFIT}
           isSaved={isFeaturedSaved}
           onViewOutfit={() => setIsDetailOpen(true)}
-          onToggleSave={() => toggleSaveOutfit(MOCK_FEATURED_OUTFIT.id)}
+          onToggleSave={() =>
+            toggleSaveOutfit(MOCK_FEATURED_OUTFIT.id, MOCK_FEATURED_OUTFIT)
+          }
         />
 
         <Link
@@ -117,10 +119,7 @@ export default function OverviewPage() {
 
       <div className={styles.summaryRow}>
         <WardrobeSummary stats={wardrobeStats} />
-        <SavedOutfitPreview
-          summary={MOCK_SAVED_OUTFIT_PREVIEW}
-          savedCountOffset={savedOutfitIds.length}
-        />
+        <SavedOutfitPreview savedOutfits={savedOutfits} />
       </div>
 
       <OutfitDetail
@@ -129,7 +128,9 @@ export default function OverviewPage() {
         isSaved={isFeaturedSaved}
         feedback={featuredFeedback}
         onClose={() => setIsDetailOpen(false)}
-        onToggleSave={() => toggleSaveOutfit(MOCK_FEATURED_OUTFIT.id)}
+        onToggleSave={() =>
+          toggleSaveOutfit(MOCK_FEATURED_OUTFIT.id, MOCK_FEATURED_OUTFIT)
+        }
         onFeedbackChange={(next) =>
           setOutfitFeedback(MOCK_FEATURED_OUTFIT.id, next)
         }

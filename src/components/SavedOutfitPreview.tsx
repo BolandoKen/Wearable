@@ -1,30 +1,37 @@
-import type { SavedOutfitSummary } from "@/types/wardrobe";
+import Link from "next/link";
+import type { SavedOutfit } from "@/types/wardrobe";
 import { GarmentImage } from "@/components/GarmentImage";
 import styles from "./SavedOutfitPreview.module.css";
 
 export interface SavedOutfitPreviewProps {
-  summary: SavedOutfitSummary;
-  savedCountOffset?: number;
+  savedOutfits: SavedOutfit[];
 }
 
-export function SavedOutfitPreview({
-  summary,
-  savedCountOffset = 0,
-}: SavedOutfitPreviewProps) {
-  const totalSaved = summary.totalSavedCount + savedCountOffset;
+export function SavedOutfitPreview({ savedOutfits }: SavedOutfitPreviewProps) {
+  const latest = savedOutfits[0];
+  const totalSaved = savedOutfits.length;
+  const firstGarment = latest?.outfit.garments[0];
 
   return (
     <section className={styles.card} aria-label="Saved outfits preview">
       <GarmentImage
-        label={summary.placeholderLabel}
+        label={firstGarment?.placeholderLabel ?? "OUTFIT\nPREVIEW"}
+        imageUrl={firstGarment?.imageUrl}
+        alt={latest?.outfit.title ?? "Saved outfit preview"}
         className={styles.thumbnail}
       />
       <div className={styles.copy}>
-        <h3 className={styles.title}>{summary.title}</h3>
-        <p className={styles.subtitle}>{summary.subtitle}</p>
-        <span className={styles.link}>
-          View all {totalSaved} saved outfits →
-        </span>
+        <h3 className={styles.title}>Saved for later</h3>
+        <p className={styles.subtitle}>
+          {latest
+            ? `${latest.outfit.title}  ·  ${latest.outfit.garments.length} pieces`
+            : "No saved outfits yet"}
+        </p>
+        <Link href="/saved-outfits" className={styles.link}>
+          {totalSaved > 0
+            ? `View all ${totalSaved} saved ${totalSaved === 1 ? "outfit" : "outfits"} →`
+            : "Explore saved outfits →"}
+        </Link>
       </div>
     </section>
   );

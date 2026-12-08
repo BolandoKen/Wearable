@@ -94,7 +94,7 @@ export function generateMockRecommendations(
     const comboIndex = (i * 3 + rotationSeed) % combinations.length;
     const [top, bottom, shoe] = combinations[comboIndex];
     const preset = PRESET_METADATA[i] ?? PRESET_METADATA[PRESET_METADATA.length - 1];
-    const outfitId = `rec-${top.id}-${bottom.id}-${shoe.id}`;
+    const outfitId = `outfit-${top.id}-${bottom.id}-${shoe.id}`;
 
     outfits.push({
       id: outfitId,

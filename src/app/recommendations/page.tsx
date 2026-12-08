@@ -136,7 +136,7 @@ export default function RecommendationsPage() {
               isSaved={savedOutfitIds.includes(featured.id)}
               feedback={outfitFeedback[featured.id] ?? null}
               onViewOutfit={() => setDetailOutfit(featured)}
-              onToggleSave={() => toggleSaveOutfit(featured.id)}
+              onToggleSave={() => toggleSaveOutfit(featured.id, featured)}
               onFeedbackChange={(next) => setOutfitFeedback(featured.id, next)}
             />
           </section>
@@ -163,7 +163,7 @@ export default function RecommendationsPage() {
                     outfit={outfit}
                     isSaved={savedOutfitIds.includes(outfit.id)}
                     onViewOutfit={() => setDetailOutfit(outfit)}
-                    onToggleSave={() => toggleSaveOutfit(outfit.id)}
+                    onToggleSave={() => toggleSaveOutfit(outfit.id, outfit)}
                   />
                 ))}
               </div>
@@ -189,7 +189,7 @@ export default function RecommendationsPage() {
         }
         onClose={() => setDetailOutfit(null)}
         onToggleSave={() => {
-          if (detailOutfit) toggleSaveOutfit(detailOutfit.id);
+          if (detailOutfit) toggleSaveOutfit(detailOutfit.id, detailOutfit);
         }}
         onFeedbackChange={(next) => {
           if (detailOutfit) setOutfitFeedback(detailOutfit.id, next);

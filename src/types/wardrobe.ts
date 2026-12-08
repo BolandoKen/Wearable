@@ -63,6 +63,14 @@ export interface SavedOutfitSummary {
   placeholderLabel: string;
 }
 
+export interface SavedOutfit {
+  id: string;
+  savedAt: string;
+  outfit: Outfit;
+}
+
+export type SavedOutfitsSortOption = "recent" | "oldest" | "name-asc";
+
 export type FeedbackState = "like" | "dislike" | null;
 
 export type WardrobeSortOption =

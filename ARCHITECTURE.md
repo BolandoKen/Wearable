@@ -38,6 +38,7 @@ Wearable/
 │   │   ├── layout.tsx
 │   │   ├── page.tsx          # Overview page (/)
 │   │   ├── recommendations/  # Recommendations page (/recommendations)
+│   │   ├── saved-outfits/    # Saved Outfits page (/saved-outfits)
 │   │   └── wardrobe/         # My Wardrobe page (/wardrobe)
 │   ├── components/           # Reusable UI components & CSS Modules
 │   ├── context/              # Shared React Context + reducer state (WardrobeContext)

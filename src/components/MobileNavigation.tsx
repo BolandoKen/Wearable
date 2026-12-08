@@ -35,7 +35,13 @@ const MOBILE_NAV_ITEMS: Array<{
       enabled: true,
       Icon: Sparkles,
     },
-    { key: "saved", label: "Saved", href: "#saved", enabled: false, Icon: Bookmark },
+    {
+      key: "saved",
+      label: "Saved",
+      href: "/saved-outfits",
+      enabled: true,
+      Icon: Bookmark,
+    },
     {
       key: "preferences",
       label: "Preferences",

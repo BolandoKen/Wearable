@@ -13,7 +13,7 @@ export const MOCK_USER_PROFILE = {
 };
 
 export const MOCK_FEATURED_OUTFIT: Outfit = {
-  id: "outfit-01",
+  id: "outfit-garment-01-garment-02-garment-03",
   editorialTag: "01  /  DAILY EDIT",
   detailEyebrow: "RECOMMENDED FOR YOU  /  01",
   title: "The effortless everyday",
