@@ -2,40 +2,34 @@
 
 ## Current Phase
 
-**Phase 2.1: Real-World Inference Validation** — Complete
+**Phase 3.1: Design System Extraction** — Complete
 
-## Completed Tasks (Phase 2.1)
+## Completed Tasks (Phase 3.1)
 
-- [x] Validated local inference pipeline on all 8 real HEIC images in `ml/test_images/` without manual category overrides
-- [x] **Classification Accuracy:** 8/8 (100%) correct predictions (`tops`: 3, `bottoms`: 3, `shoes`: 2), with confidences ranging from `0.9654` (`blue_shirt.heic`) to `0.9998` (`black_shoes.heic`)
-- [x] **Outfit Generation & Ranking:** Generated and scored all 18 valid `(tops, bottoms, shoes)` combinations (`score` range `0.4420` to `0.8313`, top outfit: `black_shirt` + `red_pants` + `white_shoes`)
-- [x] **Inference Performance (Apple Silicon MPS):** `model_load: 4.666s`, `feature_extraction_and_classification: 2.183s`, `outfit_generation: 0.000040s`, `outfit_ranking: 0.0282s`, `total_inference: 2.211s`
-- [x] **Missing-Category Handling:** Verified on 2-image subset (`black_shirt.heic` + `grey_pants.heic`), gracefully skipping outfit generation and reporting `missing required categories: shoes`
-- [x] **Notebook Parity & Eval Mode:** Confirmed all 4 models (`vit`, `garment_classifier`, `compatibility_model`, `ranking_model`) run in `eval()` mode with `0.00e+00` numerical difference against the notebook's inline inference logic
+- [x] Inspected Wearable Figma file (`XRqjh7KTDhW6vC2mBQvvUR`) via Figma MCP (`get_metadata`, `get_variable_defs`, `get_design_context`, screenshots)
+- [x] Extracted exact color palette, Figma Variables (`Branding/Olive Grey: #3e3226`, `Text/text-secondary: #e7dbc3`), surfaces, text hierarchy, and border tokens
+- [x] Extracted typography (`Inter`, weights `400`/`500`/`600`, scale `9px`–`34px`, `line-height: 1.45`)
+- [x] Extracted spacing scale (`4px`–`48px`), radii (`0px`, `4px`), `1px solid` borders, and flat (`shadow: none`) elevation
+- [x] Documented Desktop (`1440px`) and Mobile (`390px`) layout dimensions, responsive grid adaptations, and component inventory
+- [x] Populated `src/styles/tokens.css`, `src/styles/typography.css`, and `src/app/globals.css`
+- [x] Created `docs/DESIGN_SYSTEM.md` documenting the design system and reporting missing/ambiguous specs (Starter plan MCP rate limit on secondary screens, uninspected hover/focus states, `"Reccommendations"` label typo)
 
-### Known Limitations (Observed)
+## Completed Tasks (Phase 2.1: Real-World Inference Validation)
 
-- Outfit generation in `generate_outfits` strictly requires at least one item in each of `tops`, `bottoms`, and `shoes` (matching notebook Step 93). Other classified categories (`all-body`, `outerwear`, `accessories`, `bags`, `hats`, `jewellery`, `scarves`, `sunglasses`) are recognized by the classifier but not yet composed into outfits.
-- `transformers` logs a backward-compatibility notice falling back from `ViTImageProcessor` to `ViTImageProcessorPil` because `torchvision` is not installed; preprocessing output is identical (`0.00e+00` embedding difference).
+- [x] Validated local inference pipeline on all 8 real HEIC images in `ml/test_images/` without manual overrides (8/8 correct, 18 ranked outfits, `2.211s` total inference on `mps`)
+- [x] Verified missing-category handling, `eval()` mode, and `0.00e+00` numerical parity with `Adaptive_Wardrobe_ViT_revised.ipynb`
 
 ## Completed Tasks (Phase 2: Local ML Inference)
 
-- [x] Inspected `AGENTS.md`, `PROGRESS.md`, `ARCHITECTURE.md`, `ml/notebooks/Adaptive_Wardrobe_ViT_revised.ipynb`, and `ml/models/`
-- [x] Identified selected compatibility model (`baseline_compatibility_model.pt`), ranking model (`outfit_ranking_model.pt`), garment classifier (`garment_classifier.pt`), and ViT-B/16 encoder (`google/vit-base-patch16-224-in21k`)
-- [x] Created isolated Python 3.14 virtual environment (`.venv/`) for Apple Silicon with `ml/requirements.txt`
-- [x] Reconstructed modular local inference pipeline under `ml/pipelines/`
-- [x] Built standalone local CLI test script (`ml/test_inference.py`) and verified both `mps` and `cpu` fallback
-- [x] Updated `PROGRESS.md`, `ARCHITECTURE.md`, and `ml/README.md`; verified `.pt` weights and `.venv/` are excluded from Git
+- [x] Set up `.venv/` (Python 3.14.7, Apple Silicon MPS + CPU fallback) and `ml/requirements.txt`
+- [x] Reconstructed modular inference pipeline in `ml/pipelines/` and CLI test script `ml/test_inference.py`
 
 ## Completed Tasks (Phase 1: Project Foundation)
 
-- [x] Initialized Next.js frontend with TypeScript, App Router, ESLint, `src/` directory, and `@/*` import aliases
-- [x] Installed `lucide-react` and excluded Tailwind CSS and Bootstrap
-- [x] Created modular `src/` and `public/` directories, plus `src/styles/` placeholders
-- [x] Prepared `backend/` and `ml/` placeholder directories
-- [x] Created `README.md`, `AGENTS.md`, `ARCHITECTURE.md`, `PROGRESS.md`, and `.gitignore`
+- [x] Initialized Next.js frontend with TypeScript, App Router, ESLint, `src/`, `@/*` aliases, and `lucide-react` (no Tailwind/Bootstrap)
+- [x] Created modular `src/`, `public/`, `backend/`, and `ml/` directories and project documentation
 
 ## Upcoming Phases
 
-- **Phase 3: Design System & UI Implementation** — Extract tokens, typography, and components from Figma; build core wardrobe and outfit recommendation UI.
+- **Phase 3.2+: UI Components & Pages** — Implement reusable components, layouts, and pages from the Figma design using CSS Modules and extracted tokens.
 - **Phase 4: Backend Integration** — Implement Python/FastAPI endpoints and connect `src/services/` to the local ML inference pipeline.

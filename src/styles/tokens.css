@@ -1,17 +1,66 @@
 /*
  * Design Tokens
  *
- * Placeholder for design tokens extracted from the Figma design system
- * (colors, spacing, border radii, shadows, breakpoints, z-index).
- * Do not invent visual values here; populate directly from Figma.
+ * Extracted directly from the Wearable Figma design file (XRqjh7KTDhW6vC2mBQvvUR).
+ * Do not invent visual values here; update only from verified Figma specifications.
  */
 
 :root {
-  /* Palette tokens */
+  /* Brand & Semantic Colors (Figma Variables) */
+  --color-brand-olive-grey: #3e3226;
+  --color-text-on-brand: #e7dbc3;
 
-  /* Spacing tokens */
+  /* Surface Colors */
+  --color-bg-canvas: #ffffff;
+  --color-bg-sidebar: #f7f7f7;
+  --color-bg-nav-active: #dedede;
+  --color-bg-placeholder: #ededed;
 
-  /* Radius & elevation tokens */
+  /* Text Colors */
+  --color-text-nav-active: #1a1a1a;
+  --color-text-primary: #1f1f1f;
+  --color-text-heading-secondary: #242424;
+  --color-text-emphasis: #292929;
+  --color-text-compatibility: #2e2e2e;
+  --color-text-tertiary: #333333;
+  --color-text-link: #4d4d4d;
+  --color-text-muted: #616161;
+  --color-text-subtle: #666666;
+  --color-text-placeholder: #6e6e6e;
 
-  /* Z-index tokens */
+  /* Border & Divider Colors */
+  --color-border-primary-btn: #242424;
+  --color-border-secondary-btn: #b8b8b8;
+  --color-border-card: #d1d1d1;
+  --color-border-sidebar: #dbdbdb;
+  --color-border-divider: #d9d9d9;
+
+  /* Spacing Scale (px values from Figma layout & padding) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-3-5: 14px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Layout Dimensions */
+  --layout-desktop-width: 1440px;
+  --layout-sidebar-width: 240px;
+  --layout-main-width: 1200px;
+  --layout-content-max-width: 1104px;
+  --layout-modal-width: 960px;
+  --layout-mobile-width: 390px;
+  --layout-mobile-bottom-nav-height: 91px;
+
+  /* Border Radii */
+  --radius-none: 0px;
+  --radius-sm: 4px;
+
+  /* Borders & Shadows */
+  --border-width-thin: 1px;
+  --shadow-none: none;
 }
