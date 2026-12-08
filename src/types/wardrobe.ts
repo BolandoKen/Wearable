@@ -3,16 +3,35 @@ export type GarmentCategory =
   | "Bottoms"
   | "Shoes"
   | "Outerwear"
-  | "Layers"
-  | "Extras";
+  | "Accessories";
+
+/**
+ * Exact 11-class category names from ml/models/category_names.json.
+ * Kept separate from UI display categories so ML integration stays decoupled.
+ */
+export type MLGarmentCategory =
+  | "accessories"
+  | "all-body"
+  | "bags"
+  | "bottoms"
+  | "hats"
+  | "jewellery"
+  | "outerwear"
+  | "scarves"
+  | "shoes"
+  | "sunglasses"
+  | "tops";
 
 export interface Garment {
   id: string;
   name: string;
   category: GarmentCategory;
+  mlCategory: MLGarmentCategory;
   color: string;
+  addedAt: string;
   addedLabel: string;
   placeholderLabel: string;
+  imageUrl?: string;
 }
 
 export interface Outfit {
@@ -45,3 +64,9 @@ export interface SavedOutfitSummary {
 }
 
 export type FeedbackState = "like" | "dislike" | null;
+
+export type WardrobeSortOption =
+  | "recent"
+  | "oldest"
+  | "name-asc"
+  | "name-desc";

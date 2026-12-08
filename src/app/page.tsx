@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/Button";
 import { FeaturedOutfit } from "@/components/FeaturedOutfit";
@@ -7,18 +8,18 @@ import { GarmentCard } from "@/components/GarmentCard";
 import { OutfitDetail } from "@/components/OutfitDetail";
 import { SavedOutfitPreview } from "@/components/SavedOutfitPreview";
 import { WardrobeSummary } from "@/components/WardrobeSummary";
+import { useWardrobe } from "@/context/WardrobeContext";
 import { AppShell } from "@/layouts/AppShell";
 import {
   MOCK_FEATURED_OUTFIT,
-  MOCK_RECENT_GARMENTS,
   MOCK_SAVED_OUTFIT_PREVIEW,
   MOCK_USER_PROFILE,
-  MOCK_WARDROBE_STATS,
 } from "@/mocks/overview";
 import type { FeedbackState } from "@/types/wardrobe";
 import styles from "./page.module.css";
 
 export default function OverviewPage() {
+  const { recentGarments, wardrobeStats } = useWardrobe();
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isFeaturedSaved, setIsFeaturedSaved] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
@@ -77,24 +78,30 @@ export default function OverviewPage() {
           <h2 id="recent-added-heading" className={styles.sectionTitle}>
             Recently added
           </h2>
-          <span className={`${styles.sectionLink} ${styles.desktopLink}`}>
+          <Link
+            href="/wardrobe"
+            className={`${styles.sectionLink} ${styles.desktopLink}`}
+          >
             View wardrobe →
-          </span>
+          </Link>
         </div>
 
         <div className={styles.recentGrid}>
-          {MOCK_RECENT_GARMENTS.map((garment) => (
+          {recentGarments.map((garment) => (
             <GarmentCard key={garment.id} garment={garment} />
           ))}
         </div>
 
-        <span className={`${styles.sectionLink} ${styles.mobileLink}`}>
+        <Link
+          href="/wardrobe"
+          className={`${styles.sectionLink} ${styles.mobileLink}`}
+        >
           View wardrobe →
-        </span>
+        </Link>
       </section>
 
       <div className={styles.summaryRow}>
-        <WardrobeSummary stats={MOCK_WARDROBE_STATS} />
+        <WardrobeSummary stats={wardrobeStats} />
         <SavedOutfitPreview
           summary={MOCK_SAVED_OUTFIT_PREVIEW}
           savedCountOffset={isFeaturedSaved ? 1 : 0}

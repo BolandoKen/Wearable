@@ -2,11 +2,31 @@ import styles from "./GarmentImage.module.css";
 
 export interface GarmentImageProps {
   label: string;
+  imageUrl?: string;
+  alt?: string;
   className?: string;
 }
 
-export function GarmentImage({ label, className = "" }: GarmentImageProps) {
+export function GarmentImage({
+  label,
+  imageUrl,
+  alt,
+  className = "",
+}: GarmentImageProps) {
   const lines = label.split("\n");
+
+  if (imageUrl) {
+    return (
+      <div className={`${styles.placeholder} ${className}`.trim()}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={imageUrl}
+          alt={alt ?? lines.join(" ")}
+          className={styles.realImage}
+        />
+      </div>
+    );
+  }
 
   return (
     <div

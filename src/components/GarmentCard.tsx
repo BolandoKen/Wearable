@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { MoreHorizontal } from "lucide-react";
 import type { Garment } from "@/types/wardrobe";
 import { GarmentImage } from "@/components/GarmentImage";
 import styles from "./GarmentCard.module.css";
@@ -5,38 +9,129 @@ import styles from "./GarmentCard.module.css";
 export interface GarmentCardProps {
   garment: Garment;
   layout?: "vertical" | "horizontal";
-  metaMode?: "added" | "color";
+  metaMode?: "added" | "color" | "category";
+  imageHeightVariant?: "overview" | "wardrobe";
   showAction?: boolean;
+  showMenu?: boolean;
   onViewGarment?: (garment: Garment) => void;
+  onEditGarment?: (garment: Garment) => void;
+  onRemoveGarment?: (garment: Garment) => void;
 }
 
 export function GarmentCard({
   garment,
   layout = "vertical",
   metaMode = "added",
+  imageHeightVariant = "overview",
   showAction = false,
+  showMenu = false,
   onViewGarment,
+  onEditGarment,
+  onRemoveGarment,
 }: GarmentCardProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const handleOutside = (event: MouseEvent) => {
+      if (cardRef.current && !cardRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [menuOpen]);
+
   const metaText =
     metaMode === "color"
       ? `${garment.category} · ${garment.color}`
-      : `${garment.category}  ·  ${garment.addedLabel}`;
+      : metaMode === "category"
+        ? garment.category
+        : `${garment.category}  ·  ${garment.addedLabel}`;
+
+  const imageClass =
+    layout === "horizontal"
+      ? styles.imageHorizontal
+      : imageHeightVariant === "wardrobe"
+        ? styles.imageWardrobe
+        : styles.imageVertical;
+
+  const renderMenu = (visibilityClass: string) =>
+    showMenu ? (
+      <div className={`${styles.menuContainer} ${visibilityClass}`}>
+        <button
+          type="button"
+          className={styles.menuButton}
+          aria-label={`Actions for ${garment.name}`}
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          onClick={() => setMenuOpen((prev) => !prev)}
+        >
+          <MoreHorizontal size={18} strokeWidth={1.6} aria-hidden="true" />
+        </button>
+        {menuOpen && (
+          <div className={styles.menuDropdown} role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              onClick={() => {
+                setMenuOpen(false);
+                onEditGarment?.(garment);
+              }}
+            >
+              Edit garment
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={`${styles.menuItem} ${styles.menuItemDanger}`}
+              onClick={() => {
+                setMenuOpen(false);
+                onRemoveGarment?.(garment);
+              }}
+            >
+              Remove garment
+            </button>
+          </div>
+        )}
+      </div>
+    ) : null;
 
   return (
     <article
+      ref={cardRef}
       className={`${styles.card} ${
         layout === "horizontal" ? styles.horizontal : styles.vertical
       }`}
     >
       <GarmentImage
         label={garment.placeholderLabel}
-        className={
-          layout === "horizontal" ? styles.imageHorizontal : styles.imageVertical
-        }
+        imageUrl={garment.imageUrl}
+        alt={garment.name}
+        className={imageClass}
       />
       <div className={styles.body}>
-        <h3 className={styles.title}>{garment.name}</h3>
-        <p className={styles.meta}>{metaText}</p>
+        <div className={styles.titleRow}>
+          <h3 className={styles.title}>{garment.name}</h3>
+          {renderMenu(styles.desktopMenu)}
+        </div>
+        <div className={styles.metaRow}>
+          <p className={styles.meta}>{metaText}</p>
+          {renderMenu(styles.mobileMenu)}
+        </div>
         {showAction && (
           <button
             type="button"

@@ -16,7 +16,7 @@ export interface SidebarProps {
 
 const NAV_ITEMS: Array<{ key: NavKey; label: string; href: string; enabled: boolean }> = [
   { key: "overview", label: "Overview", href: "/", enabled: true },
-  { key: "wardrobe", label: "My Wardrobe", href: "#wardrobe", enabled: false },
+  { key: "wardrobe", label: "My Wardrobe", href: "/wardrobe", enabled: true },
   {
     key: "recommendations",
     label: "Recommendations",

@@ -22,6 +22,11 @@
   height: 144px;
 }
 
+.imageWardrobe {
+  width: 100%;
+  height: 208px;
+}
+
 .imageHorizontal {
   width: 96px;
   height: 112px;
@@ -33,6 +38,29 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+  flex: 1;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.desktopMenu {
+  display: block;
+}
+
+.mobileMenu {
+  display: none;
 }
 
 .title {
@@ -40,6 +68,9 @@
   font-size: var(--text-base);
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-default);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .meta {
@@ -60,4 +91,75 @@
 
 .actionLink:hover {
   text-decoration: underline;
+}
+
+.menuContainer {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.menuButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 20px;
+  color: var(--color-text-muted);
+  border-radius: var(--radius-sm);
+}
+
+.menuButton:hover {
+  background-color: var(--color-bg-sidebar);
+  color: var(--color-text-primary);
+}
+
+.menuButton:focus-visible {
+  outline: 2px solid var(--color-brand-olive-grey);
+  outline-offset: 2px;
+}
+
+.menuDropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 148px;
+  padding: var(--space-1);
+  background-color: var(--color-bg-canvas);
+  border: var(--border-width-thin) solid var(--color-border-card);
+}
+
+.menuItem {
+  display: flex;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-emphasis);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-regular);
+  text-align: left;
+}
+
+.menuItem:hover {
+  background-color: var(--color-bg-sidebar);
+}
+
+.menuItemDanger {
+  color: #8c2d2d;
+}
+
+@media (max-width: 900px) {
+  .imageWardrobe {
+    height: 168px;
+  }
+
+  .desktopMenu {
+    display: none;
+  }
+
+  .mobileMenu {
+    display: block;
+  }
 }
