@@ -54,6 +54,8 @@
   font-size: var(--text-2xl);
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-default);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .description {

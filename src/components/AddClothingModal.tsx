@@ -318,14 +318,12 @@ function AddClothingDialogContent({
     setFileName(validatedFile.name);
     setFileSizeLabel(formatFileSize(validatedFile.size));
 
-    if (!garmentName.trim()) {
+    if (!isEditing) {
       const baseName = validatedFile.name
         .replace(/\.[^/.]+$/, "")
         .replace(/[-_]+/g, " ");
       setGarmentName(baseName);
-    }
-
-    if (!isEditing) {
+      setCategory("");
       void runClassification(validatedFile);
     }
   };
@@ -361,6 +359,10 @@ function AddClothingDialogContent({
     setClassificationError(null);
     setIsClassifying(false);
     setErrorMessage(null);
+    if (!isEditing) {
+      setGarmentName("");
+      setCategory("");
+    }
   };
 
   const handleRequestClose = () => {
@@ -368,6 +370,8 @@ function AddClothingDialogContent({
     abortClassification();
     onClose();
   };
+
+  const isDropzoneDisabled = Boolean(previewUrl) || isSubmitting;
 
   const canSubmit = isEditing
     ? garmentName.trim().length > 0 && category !== "" && !isSubmitting
@@ -492,24 +496,37 @@ function AddClothingDialogContent({
 
         <div
           className={`${styles.dropzone} ${
-            isDragging ? styles.dropzoneActive : ""
-          }`}
+            isDragging && !isDropzoneDisabled ? styles.dropzoneActive : ""
+          } ${isDropzoneDisabled ? styles.dropzoneDisabled : ""}`}
           role="button"
-          tabIndex={0}
+          tabIndex={isDropzoneDisabled ? -1 : 0}
+          aria-disabled={isDropzoneDisabled}
           aria-label="Upload garment photo"
-          onClick={() => fileInputRef.current?.click()}
+          onClick={() => {
+            if (!isDropzoneDisabled) {
+              fileInputRef.current?.click();
+            }
+          }}
           onKeyDown={(event) => {
+            if (isDropzoneDisabled) return;
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
               fileInputRef.current?.click();
             }
           }}
           onDragOver={(event) => {
+            if (isDropzoneDisabled) return;
             event.preventDefault();
             setIsDragging(true);
           }}
           onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
+          onDrop={(event) => {
+            if (isDropzoneDisabled) {
+              event.preventDefault();
+              return;
+            }
+            handleDrop(event);
+          }}
         >
           <Upload
             size={20}
@@ -517,16 +534,25 @@ function AddClothingDialogContent({
             className={styles.uploadIcon}
             aria-hidden="true"
           />
-          <p className={styles.dropzoneTitle}>Drag &amp; drop a garment photo</p>
+          <p className={styles.dropzoneTitle}>
+            {isDropzoneDisabled
+              ? "Single garment selected"
+              : "Drag & drop a garment photo"}
+          </p>
           <p className={styles.dropzoneHint}>
-            or browse files &nbsp;·&nbsp; JPG, PNG, WebP, or HEIC, up to 10 MB
+            {isDropzoneDisabled
+              ? "Use Replace image or Remove below to change this photo"
+              : "or browse files \u00a0·\u00a0 JPG, PNG, WebP, or HEIC, up to 10 MB"}
           </p>
           <Button
             variant="secondary"
             className={styles.browseButton}
+            disabled={isDropzoneDisabled}
             onClick={(event) => {
               event.stopPropagation();
-              fileInputRef.current?.click();
+              if (!isDropzoneDisabled) {
+                fileInputRef.current?.click();
+              }
             }}
           >
             Browse files

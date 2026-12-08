@@ -107,6 +107,13 @@
   outline-offset: 2px;
 }
 
+.dropzoneDisabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+  background-color: var(--color-bg-sidebar);
+}
+
 .uploadIcon {
   color: var(--color-text-muted);
 }

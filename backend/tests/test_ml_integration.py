@@ -83,5 +83,59 @@ def test_real_heic_classification_and_persistence(real_ml_client: TestClient) ->
         created = create_resp.json()
         assert created["has_valid_embedding"] is True
 
+        # Verify HEIC upload was converted to browser-compatible JPEG
+        img_resp = real_ml_client.get(created["image_url"])
+        assert img_resp.status_code == 200
+        assert img_resp.headers["content-type"].startswith("image/jpeg")
+
     health = real_ml_client.get("/api/v1/health").json()
     assert health["ml_classifier_status"] == "ready"
+
+
+def test_heic_repair_migrates_legacy_records(isolated_env) -> None:
+    from backend.app.repositories.garment_repository import GarmentRepository
+    from backend.app.services.heic_repair import repair_existing_heic_garments
+    from backend.app.services.ml_classifier import get_garment_inference_service
+    from backend.app.services.storage import LocalImageStorage
+
+    test_settings, TestingSessionLocal = isolated_env
+    storage = LocalImageStorage(
+        root_dir=test_settings.resolved_image_storage_dir(),
+        max_bytes=test_settings.max_upload_bytes,
+    )
+    inference = get_garment_inference_service()
+
+    heic_bytes = (TEST_IMAGES_DIR / "white_shirt.heic").read_bytes()
+    stored = storage.save_image(heic_bytes, "image/heic")
+    assert stored.relative_path.endswith(".heic")
+
+    result = inference.classify_bytes(heic_bytes)
+
+    with TestingSessionLocal() as db:
+        repo = GarmentRepository(db)
+        garment = repo.create_with_embedding(
+            name="Legacy HEIC Shirt",
+            display_category="Tops",
+            ml_category="tops",
+            predicted_display_category="Tops",
+            predicted_ml_category="tops",
+            classification_confidence=result.confidence,
+            color=None,
+            image_path=stored.relative_path,
+            image_hash=stored.sha256_hash,
+            embedding=result.embedding,
+            encoder_version=result.encoder_version,
+        )
+        db.commit()
+        garment_id = garment.id
+
+        repaired = repair_existing_heic_garments(db, storage, inference)
+        assert repaired == 1
+
+        refreshed = repo.get_by_id(garment_id)
+        assert refreshed is not None
+        assert refreshed.image_path.endswith(".jpg")
+        assert not (storage.root_dir / stored.relative_path).exists()
+        assert (storage.root_dir / refreshed.image_path).exists()
+        assert refreshed.embedding is not None
+        assert refreshed.embedding.is_valid_for(refreshed, result.encoder_version)

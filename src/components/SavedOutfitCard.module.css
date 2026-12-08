@@ -23,6 +23,8 @@
   font-size: var(--text-base);
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-default);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .desktopFooter {

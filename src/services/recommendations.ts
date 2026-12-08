@@ -127,7 +127,7 @@ export function mapRecommendationDtoToOutfit(
         : `${paddedRank}  /  ALTERNATIVE EDIT`,
     detailEyebrow: `RECOMMENDED FOR YOU  /  ${paddedRank}`,
     title: dto.title,
-    description: dto.items.map((item) => item.name).join(" · "),
+    description: "",
     compatibilityPercent: computeCompatibilityPercent(
       dto.combined_score,
       dto.compatibility_score

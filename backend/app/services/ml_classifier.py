@@ -5,7 +5,7 @@ from io import BytesIO
 import threading
 
 import numpy as np
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 
 from backend.app.services.categories import to_display_category
@@ -82,16 +82,31 @@ class GarmentInferenceService:
 
     @staticmethod
     def decode_and_validate_image(content: bytes) -> Image.Image:
-        """Verify image integrity and convert to RGB."""
+        """Verify image integrity, apply EXIF orientation, and convert to RGB."""
         try:
             with Image.open(BytesIO(content)) as img:
                 img.verify()
             with Image.open(BytesIO(content)) as img:
-                return img.convert("RGB")
+                transposed = ImageOps.exif_transpose(img)
+                return transposed.convert("RGB")
         except (UnidentifiedImageError, OSError, ValueError) as exc:
             raise InvalidImageError(
                 f"Invalid or corrupted image file: {exc}"
             ) from exc
+
+    @classmethod
+    def normalize_image_for_browser(
+        cls, content: bytes, content_type: str
+    ) -> tuple[bytes, str]:
+        """Convert HEIC/HEIF uploads to browser-compatible JPEG bytes."""
+        normalized_type = content_type.lower()
+        if normalized_type not in {"image/heic", "image/heif"}:
+            return content, normalized_type
+
+        rgb_image = cls.decode_and_validate_image(content)
+        output = BytesIO()
+        rgb_image.save(output, format="JPEG", quality=92)
+        return output.getvalue(), "image/jpeg"
 
     def classify_bytes(self, content: bytes) -> ClassificationResult:
         """Extract L2-normalized 768-dim ViT embedding and predict category."""

@@ -23,6 +23,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .title {
@@ -30,6 +31,9 @@
   font-size: var(--text-base);
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-default);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .matchText {

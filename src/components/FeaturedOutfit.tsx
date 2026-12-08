@@ -48,15 +48,21 @@ export function FeaturedOutfit({
         {isRecommendation ? (
           <>
             <p className={styles.compatibility}>
-              {outfit.compatibilityPercent}% compatible
+              Match score: {outfit.compatibilityPercent}%
             </p>
-            <p className={styles.description}>{outfit.description}</p>
+            {outfit.description &&
+              outfit.description.trim() !== outfit.title.trim() && (
+                <p className={styles.description}>{outfit.description}</p>
+              )}
           </>
         ) : (
           <>
-            <p className={styles.description}>{outfit.description}</p>
+            {outfit.description &&
+              outfit.description.trim() !== outfit.title.trim() && (
+                <p className={styles.description}>{outfit.description}</p>
+              )}
             <p className={styles.compatibility}>
-              {outfit.compatibilityPercent}% compatible
+              Match score: {outfit.compatibilityPercent}%
             </p>
           </>
         )}

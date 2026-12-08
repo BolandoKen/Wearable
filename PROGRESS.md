@@ -13,6 +13,7 @@
 - [x] Connected `Overview` and `Recommendations` to live ML-ranked outfits (`GET /api/v1/recommendations`, `POST /api/v1/recommendations/generate`) using real compatibility + ranking scores with zero fabricated explanations or mock fallbacks
 - [x] Connected `Saved Outfits` and `Preferences` to persistent endpoints (`/api/v1/saved-outfits`, `/api/v1/feedback`, `/api/v1/preferences`) with empty, loading, error, and retry states
 - [x] Verified `22/22` backend pytest tests, `npx tsc --noEmit`, `npm run lint`, `npm run build`, and full end-to-end Playwright integration tests across all 5 routes against an isolated SQLite DB and storage directory
+- [x] **Manual Testing Fixes:** Added backend HEIC/HEIF → JPEG conversion + startup `repair_existing_heic_garments` migration, disabled dropzone after image selection with stale metadata/classification reset on replace/remove, added `GarmentImage` `onError` fallback across all pages, removed redundant outfit descriptions with long-title wrapping, and renamed compatibility labels to `Match score` / `How it scored` (`23/23` pytest + Playwright verification passed)
 
 ## Completed Phases
 

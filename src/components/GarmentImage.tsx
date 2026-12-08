@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import styles from "./GarmentImage.module.css";
 
 export interface GarmentImageProps {
@@ -13,9 +16,11 @@ export function GarmentImage({
   alt,
   className = "",
 }: GarmentImageProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const lines = label.split("\n");
+  const showImage = Boolean(imageUrl) && failedUrl !== imageUrl;
 
-  if (imageUrl) {
+  if (showImage && imageUrl) {
     return (
       <div className={`${styles.placeholder} ${className}`.trim()}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -23,6 +28,7 @@ export function GarmentImage({
           src={imageUrl}
           alt={alt ?? lines.join(" ")}
           className={styles.realImage}
+          onError={() => setFailedUrl(imageUrl)}
         />
       </div>
     );

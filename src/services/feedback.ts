@@ -50,7 +50,7 @@ export function mapLikedOutfitDtoToLikedOutfit(
       editorialTag: "LIKED OUTFIT",
       detailEyebrow: "PREVIOUSLY LIKED",
       title: dto.title,
-      description: dto.items.map((item) => item.name).join(" · "),
+      description: "",
       compatibilityPercent: computeCompatibilityPercent(
         dto.combined_score,
         dto.compatibility_score

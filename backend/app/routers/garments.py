@@ -122,7 +122,14 @@ async def classify_garment_image(
     )
 
     try:
-        result = await anyio.to_thread.run_sync(inference.classify_bytes, content)
+        result = await anyio.to_thread.run_sync(
+            inference.classify_bytes, content
+        )
+        normalized_content, normalized_type = (
+            GarmentInferenceService.normalize_image_for_browser(
+                content, content_type
+            )
+        )
     except InvalidImageError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -135,8 +142,8 @@ async def classify_garment_image(
         ) from exc
 
     record = temp_store.create(
-        content=content,
-        content_type=content_type,
+        content=normalized_content,
+        content_type=normalized_type,
         embedding=result.embedding,
         encoder_version=result.encoder_version,
         predicted_ml_category=result.ml_category,
@@ -389,6 +396,11 @@ async def replace_garment_image(
         embedding, encoder_version = await anyio.to_thread.run_sync(
             inference.extract_embedding_bytes, content
         )
+        normalized_content, normalized_type = (
+            GarmentInferenceService.normalize_image_for_browser(
+                content, content_type
+            )
+        )
     except InvalidImageError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -401,7 +413,7 @@ async def replace_garment_image(
         ) from exc
 
     old_image_path = garment.image_path
-    stored = storage.save_image(content, content_type)
+    stored = storage.save_image(normalized_content, normalized_type)
     try:
         updated = repo.replace_image_and_embedding(
             garment,

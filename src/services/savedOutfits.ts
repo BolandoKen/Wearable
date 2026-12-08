@@ -50,7 +50,7 @@ export function mapSavedOutfitDtoToSavedOutfit(
       editorialTag: "SAVED OUTFIT",
       detailEyebrow: "SAVED OUTFIT",
       title: dto.title,
-      description: dto.items.map((item) => item.name).join(" · "),
+      description: "",
       compatibilityPercent: computeCompatibilityPercent(
         dto.combined_score,
         dto.compatibility_score
