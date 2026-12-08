@@ -114,7 +114,7 @@
 }
 
 .chipSelected:hover {
-  background-color: #33291f;
+  background-color: var(--color-brand-olive-grey-hover);
 }
 
 .cardHelper {

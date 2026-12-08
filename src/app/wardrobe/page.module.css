@@ -163,7 +163,7 @@
 }
 
 .filterChipActive:hover {
-  background-color: #33291f;
+  background-color: var(--color-brand-olive-grey-hover);
 }
 
 .garmentGrid {
@@ -237,7 +237,7 @@
 }
 
 .pageButtonActive:hover {
-  background-color: #33291f;
+  background-color: var(--color-brand-olive-grey-hover);
 }
 
 @media (max-width: 1200px) {

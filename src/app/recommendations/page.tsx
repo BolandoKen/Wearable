@@ -12,7 +12,6 @@ import { MOCK_USER_PROFILE } from "@/mocks/overview";
 import {
   fetchOutfitRecommendations,
   generateMockRecommendations,
-  type RecommendationResult,
 } from "@/services/recommendations";
 import type { Outfit } from "@/types/wardrobe";
 import styles from "./page.module.css";
@@ -29,25 +28,20 @@ export default function RecommendationsPage() {
   const [rotationSeed, setRotationSeed] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [generatedResult, setGeneratedResult] =
-    useState<RecommendationResult | null>(null);
   const [detailOutfit, setDetailOutfit] = useState<Outfit | null>(null);
 
-  const derivedResult = useMemo(
+  const result = useMemo(
     () => generateMockRecommendations(garments, rotationSeed),
     [garments, rotationSeed]
   );
-
-  const result = generatedResult ?? derivedResult;
 
   const handleGenerate = async () => {
     const nextSeed = rotationSeed + 1;
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const next = await fetchOutfitRecommendations(garments, nextSeed);
+      await fetchOutfitRecommendations(garments, nextSeed);
       setRotationSeed(nextSeed);
-      setGeneratedResult(next);
     } catch {
       setErrorMessage(
         "Unable to load outfit recommendations right now. Please try again."

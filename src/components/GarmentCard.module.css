@@ -147,7 +147,7 @@
 }
 
 .menuItemDanger {
-  color: #8c2d2d;
+  color: var(--color-text-danger);
 }
 
 @media (max-width: 900px) {

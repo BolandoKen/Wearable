@@ -45,13 +45,16 @@ Wearable/
 │   ├── context/              # Shared React Context + reducer state (WardrobeContext)
 │   ├── hooks/                # Custom React hooks
 │   ├── layouts/              # Page and section layout wrappers (AppShell)
-│   ├── mocks/                # Mock wardrobe and outfit data
+│   ├── mocks/                # Mock wardrobe, overview, and saved outfit data
 │   ├── services/             # API client / placeholder service layer (recommendations.ts)
 │   ├── styles/               # Global design tokens and typography
 │   │   ├── tokens.css
 │   │   └── typography.css
 │   ├── types/                # Shared TypeScript types
 │   └── utils/                # Pure utility functions (category mappings)
+├── docs/
+│   ├── DESIGN_SYSTEM.md      # Extracted Figma design tokens & component inventory
+│   └── FRONTEND_AUDIT.md     # Phase 3.7 audit report & Phase 4 API contracts
 ├── AGENTS.md
 ├── ARCHITECTURE.md
 ├── PROGRESS.md

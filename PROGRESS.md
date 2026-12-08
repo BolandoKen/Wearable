@@ -2,44 +2,30 @@
 
 ## Current Phase
 
-**Phase 3.6: Preferences** — Complete (Frontend UI Foundation Complete)
+**Phase 3.7: Frontend Audit & Stabilization** — Complete (Frontend Baseline Ready for Phase 4)
 
-## Completed Tasks (Phase 3.6)
+## Completed Tasks (Phase 3.7)
 
-- [x] Extended `src/types/wardrobe.ts` and `WardrobeContext.tsx` with `UserPreferences` (`StylePreference[]`, `ColorPreference[]`), `likedOutfits` snapshots synchronized with `outfitFeedback`, `updatePreferences`, and `resetFeedbackHistory`
-- [x] Extended `SavedOutfitCard` (`src/components/SavedOutfitCard.tsx`) to support both Saved Outfits and Previously Liked cards without duplicating card markup
-- [x] Enabled `/preferences` navigation in `Sidebar`, `MobileNavigation`, and `MobileHeader`
-- [x] Implemented `/preferences` (`src/app/preferences/page.tsx`) with `MAKE IT YOURS` header, draft style/color chip selection (`Check` icon on selected, neutral styling without colored swatches, wireframe annotation removed), `Save preferences` confirmation + unsaved-change indicator, `Previously liked` 3-column/1-column grid with `OutfitDetail` and `Unlike`, `Start with a clean slate` confirmation dialog (clearing feedback history while preserving garments, saved outfits, and style/color selections), and accurate non-misleading copy
-- [x] Verified `npx tsc --noEmit`, `npm run lint`, `npm run build`, and HTTP `200` responses across all 5 routes (`/`, `/wardrobe`, `/recommendations`, `/saved-outfits`, `/preferences`)
+- [x] Audited `src/` architecture, TypeScript contracts, CSS tokens, and cross-page state flows
+- [x] Removed unused exports (`MOCK_SAVED_OUTFIT_PREVIEW`, `SavedOutfitSummary`) and centralized repeated CSS hex values into `src/styles/tokens.css`
+- [x] Fixed live garment resolution on Overview (`src/app/page.tsx`) and removed stale `generatedResult` override on `/recommendations` (`src/app/recommendations/page.tsx`)
+- [x] Executed live headless Chromium audit via Playwright across all 5 routes (`/`, `/wardrobe`, `/recommendations`, `/saved-outfits`, `/preferences`) and 5 viewports (`390px`, `768px`, `900px`, `1024px`, `1440px`) with zero horizontal overflow, zero console errors, and all 8 cross-page interactive flows passing
+- [x] Documented audit findings, limitations, and Phase 4 FastAPI endpoint contracts in `docs/FRONTEND_AUDIT.md`
+- [x] Verified `npx tsc --noEmit`, `npm run lint`, and `npm run build` pass with zero errors
 
-## Completed Tasks (Phase 3.5: Saved Outfits)
+## Completed Frontend Phases (3.1–3.6)
 
-- [x] Implemented `/saved-outfits`, `SavedOutfitCard`, `SavedOutfitsEmptyState`, `SavedOutfit` snapshots, and Overview `SavedOutfitPreview` synchronization
+- [x] **Phase 3.1:** Design system tokens (`tokens.css`, `typography.css`, `globals.css`) and `docs/DESIGN_SYSTEM.md`
+- [x] **Phase 3.2:** Shared `AppShell`, `Overview` (`/`), and accessible `OutfitDetail` modal/full-screen view
+- [x] **Phase 3.3:** `My Wardrobe` (`/wardrobe`), `AddClothingModal`, and `WardrobeContext` + reducer
+- [x] **Phase 3.4:** `Recommendations` (`/recommendations`), `OutfitRecommendationCard`, and placeholder service (`src/services/recommendations.ts`)
+- [x] **Phase 3.5:** `Saved Outfits` (`/saved-outfits`), `SavedOutfitCard`, `SavedOutfitsEmptyState`, and `SavedOutfitPreview` sync
+- [x] **Phase 3.6:** `Preferences` (`/preferences`), draft style/color chips, `Previously liked`, and `Reset learned preferences` confirmation dialog
 
-## Completed Tasks (Phase 3.4: Recommendations Page)
+## Completed ML Phases (1–2.1)
 
-- [x] Implemented `/recommendations`, `OutfitRecommendationCard`, and placeholder service (`src/services/recommendations.ts`)
-
-## Completed Tasks (Phase 3.3: My Wardrobe & Add Clothing)
-
-- [x] Implemented `/wardrobe`, `AddClothingModal`, `WardrobeContext` + reducer, and Overview synchronization
-
-## Completed Tasks (Phase 3.2: Overview & Outfit Detail Implementation)
-
-- [x] Implemented `AppShell`, `OverviewPage` (`/`), `OutfitDetail` modal/full-screen view, and core UI components
-
-## Completed Tasks (Phase 3.1: Design System Extraction)
-
-- [x] Extracted Wearable design tokens, typography, spacing, layout dimensions, and component inventory into `src/styles/` and `docs/DESIGN_SYSTEM.md`
-
-## Completed Tasks (Phase 2 & 2.1: Local ML Inference & Validation)
-
-- [x] Reconstructed modular PyTorch inference pipeline in `ml/pipelines/` and validated 8/8 real HEIC images in `ml/test_images/`
-
-### Assumptions & Unverified Behavior (Phase 3.6)
-
-- **Frontend-Only Preferences:** `preferences`, `likedOutfits`, and `outfitFeedback` live in React Context state only and do not influence ML scoring or persist across full page reloads until Phase 4 (FastAPI + ML integration).
-- **Browser Check Note:** Live headless Chrome automation was not available (`DevToolsActivePort` not enabled); all 5 routes, TypeScript, ESLint, production build, and HTTP `200` SSR checks passed.
+- [x] **Phase 1:** Next.js App Router + TypeScript + CSS Modules + Lucide React foundation
+- [x] **Phase 2 & 2.1:** Modular PyTorch inference pipeline (`ml/pipelines/`) validated on 8/8 real HEIC images (`mps` + `cpu` fallback, `0.00e+00` notebook parity)
 
 ## Upcoming Phases
 

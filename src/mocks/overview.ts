@@ -1,5 +1,5 @@
 import { INITIAL_WARDROBE_GARMENTS } from "@/mocks/wardrobe";
-import type { Outfit, SavedOutfitSummary } from "@/types/wardrobe";
+import type { Outfit } from "@/types/wardrobe";
 
 /**
  * Static mock data for Phase 3.2/3.3 UI development.
@@ -23,11 +23,4 @@ export const MOCK_FEATURED_OUTFIT: Outfit = {
   explanation:
     "A crisp shirt balances the relaxed denim, while simple sneakers keep the palette light. An easy match for your minimal, casual style.",
   garments: INITIAL_WARDROBE_GARMENTS.slice(0, 3),
-};
-
-export const MOCK_SAVED_OUTFIT_PREVIEW: SavedOutfitSummary = {
-  title: "Saved for later",
-  subtitle: "Weekend uniform  ·  3 pieces",
-  totalSavedCount: 8,
-  placeholderLabel: "OUTFIT\nPREVIEW",
 };

@@ -6,9 +6,12 @@
  */
 
 :root {
-  /* Brand & Semantic Colors (Figma Variables) */
+  /* Brand & Semantic Colors (Figma Variables & UI State Derivatives) */
   --color-brand-olive-grey: #3e3226;
+  --color-brand-olive-grey-hover: #33291f;
   --color-text-on-brand: #e7dbc3;
+  --color-text-danger: #8c2d2d;
+  --color-border-placeholder-cross: #d4d4d4;
 
   /* Surface Colors */
   --color-bg-canvas: #ffffff;

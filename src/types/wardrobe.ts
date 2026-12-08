@@ -56,13 +56,6 @@ export interface WardrobeStats {
   categories: WardrobeCategoryCount[];
 }
 
-export interface SavedOutfitSummary {
-  title: string;
-  subtitle: string;
-  totalSavedCount: number;
-  placeholderLabel: string;
-}
-
 export interface SavedOutfit {
   id: string;
   savedAt: string;

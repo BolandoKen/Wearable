@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/Button";
 import { FeaturedOutfit } from "@/components/FeaturedOutfit";
 import { GarmentCard } from "@/components/GarmentCard";
@@ -20,6 +20,7 @@ import styles from "./page.module.css";
 export default function OverviewPage() {
   const router = useRouter();
   const {
+    garments,
     recentGarments,
     wardrobeStats,
     savedOutfits,
@@ -30,8 +31,24 @@ export default function OverviewPage() {
   } = useWardrobe();
   const [isDetailOpen, setIsDetailOpen] = useState(false);
 
-  const isFeaturedSaved = savedOutfitIds.includes(MOCK_FEATURED_OUTFIT.id);
-  const featuredFeedback = outfitFeedback[MOCK_FEATURED_OUTFIT.id] ?? null;
+  const featuredOutfit = useMemo(() => {
+    const garmentMap = new Map(garments.map((g) => [g.id, g]));
+    return {
+      ...MOCK_FEATURED_OUTFIT,
+      garments: MOCK_FEATURED_OUTFIT.garments.map((snapshot) => {
+        const live = garmentMap.get(snapshot.id);
+        if (live) return live;
+        return {
+          ...snapshot,
+          addedLabel: "Removed from wardrobe",
+          placeholderLabel: `${snapshot.category.toUpperCase()}\nREMOVED`,
+        };
+      }),
+    };
+  }, [garments]);
+
+  const isFeaturedSaved = savedOutfitIds.includes(featuredOutfit.id);
+  const featuredFeedback = outfitFeedback[featuredOutfit.id] ?? null;
 
   return (
     <AppShell
@@ -74,11 +91,11 @@ export default function OverviewPage() {
         </div>
 
         <FeaturedOutfit
-          outfit={MOCK_FEATURED_OUTFIT}
+          outfit={featuredOutfit}
           isSaved={isFeaturedSaved}
           onViewOutfit={() => setIsDetailOpen(true)}
           onToggleSave={() =>
-            toggleSaveOutfit(MOCK_FEATURED_OUTFIT.id, MOCK_FEATURED_OUTFIT)
+            toggleSaveOutfit(featuredOutfit.id, featuredOutfit)
           }
         />
 
@@ -123,16 +140,16 @@ export default function OverviewPage() {
       </div>
 
       <OutfitDetail
-        outfit={MOCK_FEATURED_OUTFIT}
+        outfit={featuredOutfit}
         isOpen={isDetailOpen}
         isSaved={isFeaturedSaved}
         feedback={featuredFeedback}
         onClose={() => setIsDetailOpen(false)}
         onToggleSave={() =>
-          toggleSaveOutfit(MOCK_FEATURED_OUTFIT.id, MOCK_FEATURED_OUTFIT)
+          toggleSaveOutfit(featuredOutfit.id, featuredOutfit)
         }
         onFeedbackChange={(next) =>
-          setOutfitFeedback(MOCK_FEATURED_OUTFIT.id, next, MOCK_FEATURED_OUTFIT)
+          setOutfitFeedback(featuredOutfit.id, next, featuredOutfit)
         }
       />
     </AppShell>

@@ -130,7 +130,7 @@
 }
 
 .errorText {
-  color: #8c2d2d;
+  color: var(--color-text-danger);
   font-size: var(--text-sm);
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-default);
