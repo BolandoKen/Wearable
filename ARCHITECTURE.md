@@ -12,11 +12,22 @@ Wearable/
 │   ├── app/
 │   ├── tests/
 │   └── README.md
-├── ml/                       # Future PyTorch ML models and pipelines
-│   ├── models/
-│   ├── pipelines/
-│   ├── notebooks/
-│   └── README.md
+├── ml/                       # PyTorch ML models and local inference pipeline
+│   ├── __init__.py
+│   ├── models/               # Saved .pt weights (gitignored) & category_names.json
+│   ├── notebooks/            # Original experimental notebook
+│   ├── pipelines/            # Modular local inference modules
+│   │   ├── __init__.py
+│   │   ├── compatibility_scorer.py
+│   │   ├── device.py
+│   │   ├── feature_extractor.py
+│   │   ├── garment_classifier.py
+│   │   ├── inference_pipeline.py
+│   │   ├── outfit_generator.py
+│   │   └── outfit_ranker.py
+│   ├── README.md
+│   ├── requirements.txt
+│   └── test_inference.py     # Standalone local inference CLI test script
 ├── public/                   # Static assets served at /
 │   ├── fonts/
 │   ├── icons/

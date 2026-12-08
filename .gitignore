@@ -64,3 +64,18 @@ env/
 .ipynb_checkpoints/
 ml/data/
 ml/checkpoints/
+
+# ML model weights
+*.pt
+*.pth
+*.safetensors
+
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# ML datasets and generated files
+ml/datasets/
+ml/embeddings/
+ml/checkpoints/
