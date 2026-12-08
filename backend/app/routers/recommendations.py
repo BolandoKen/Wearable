@@ -129,9 +129,35 @@ async def generate_recommendations(
     max_candidates = settings.max_recommendation_candidates
     truncated = total_candidates > max_candidates
 
-    candidate_triplets = list(
-        islice(product(pool.tops, pool.bottoms, pool.shoes), max_candidates)
-    )
+    feedback_repo = FeedbackRepository(db)
+    excluded_keys = feedback_repo.list_feedback_combination_keys()
+    profile = feedback_repo.compute_preference_profile()
+
+    candidate_triplets: list[tuple] = []
+    excluded_count = 0
+    for top, bottom, shoe in islice(
+        product(pool.tops, pool.bottoms, pool.shoes), max_candidates
+    ):
+        combo_key = build_combination_key(
+            [top.garment.id, bottom.garment.id, shoe.garment.id]
+        )
+        if combo_key in excluded_keys:
+            excluded_count += 1
+            continue
+        candidate_triplets.append((top, bottom, shoe))
+
+    if not candidate_triplets:
+        return RecommendationsListResponse(
+            items=[],
+            total_candidates=total_candidates,
+            evaluated_candidates=0,
+            excluded_feedback_count=excluded_count,
+            truncated=truncated,
+            missing_categories=[],
+            skipped_garment_ids=pool.skipped_garment_ids,
+            generated_at=now,
+        )
+
     embedding_triplets = [
         (top.embedding, bottom.embedding, shoe.embedding)
         for top, bottom, shoe in candidate_triplets
@@ -148,8 +174,6 @@ async def generate_recommendations(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
-
-    profile = FeedbackRepository(db).compute_preference_profile()
 
     scored_rows = []
     for (top, bottom, shoe), score in zip(candidate_triplets, scores):
@@ -209,6 +233,7 @@ async def generate_recommendations(
         items=serialized,
         total_candidates=total_candidates,
         evaluated_candidates=len(candidate_triplets),
+        excluded_feedback_count=excluded_count,
         truncated=truncated,
         missing_categories=[],
         skipped_garment_ids=pool.skipped_garment_ids,
@@ -242,12 +267,20 @@ def list_recommendations(
         )
 
     total_candidates = len(pool.tops) * len(pool.bottoms) * len(pool.shoes)
-    outfits = repo.list_valid_ranked_outfits(top_k=None)
-    garment_embeddings = repo.load_garment_embeddings_for_outfits(outfits)
-    profile = FeedbackRepository(db).compute_preference_profile()
+    all_outfits = repo.list_valid_ranked_outfits(top_k=None)
+    feedback_repo = FeedbackRepository(db)
+    excluded_keys = feedback_repo.list_feedback_combination_keys()
+    profile = feedback_repo.compute_preference_profile()
+
+    eligible_outfits = [
+        outfit for outfit in all_outfits if outfit.combination_key not in excluded_keys
+    ]
+    excluded_count = len(all_outfits) - len(eligible_outfits)
+
+    garment_embeddings = repo.load_garment_embeddings_for_outfits(eligible_outfits)
 
     ranked_items: list[tuple[Outfit, float, float]] = []
-    for outfit in outfits:
+    for outfit in eligible_outfits:
         pref_score, pers_score = _compute_persisted_outfit_preference(
             outfit, profile, garment_embeddings
         )
@@ -280,6 +313,7 @@ def list_recommendations(
         ],
         total_candidates=total_candidates,
         evaluated_candidates=len(selected),
+        excluded_feedback_count=excluded_count,
         truncated=False,
         missing_categories=[],
         skipped_garment_ids=pool.skipped_garment_ids,

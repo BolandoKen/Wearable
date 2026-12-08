@@ -130,6 +130,14 @@ class FeedbackRepository:
         )
         return list(self.db.execute(stmt).unique().scalars().all())
 
+    def list_feedback_combination_keys(self) -> set[str]:
+        """Return canonical combination keys for all outfits with like/dislike feedback."""
+        stmt = (
+            select(Outfit.combination_key)
+            .join(OutfitFeedback, OutfitFeedback.outfit_id == Outfit.id)
+        )
+        return set(self.db.execute(stmt).scalars().all())
+
     def compute_preference_profile(self) -> np.ndarray:
         """Derive the 768-dim preference profile from persisted feedback rows."""
         stmt = (

@@ -67,6 +67,7 @@ function createEmptyRecommendations(): RecommendationResult {
     missingCategories: [],
     totalCandidates: 0,
     evaluatedCandidates: 0,
+    excludedFeedbackCount: 0,
     truncated: false,
     generatedAt: null,
   };

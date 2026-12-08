@@ -154,7 +154,9 @@ export default function OverviewPage() {
             <p className={styles.statusText}>
               {recommendations.missingCategories.length > 0
                 ? `Add at least one item in ${recommendations.missingCategories.join(", ")} to generate an outfit for today.`
-                : "No ranked outfit is generated yet from your current wardrobe."}
+                : recommendations.excludedFeedbackCount > 0
+                  ? "You’ve reviewed all current outfit combinations. Add more garments or reset feedback in Preferences to discover new outfits."
+                  : "No ranked outfit is generated yet from your current wardrobe."}
             </p>
             {recommendations.missingCategories.length > 0 ? (
               <Button
@@ -162,6 +164,13 @@ export default function OverviewPage() {
                 onClick={() => router.push("/wardrobe")}
               >
                 Go to My Wardrobe
+              </Button>
+            ) : recommendations.excludedFeedbackCount > 0 ? (
+              <Button
+                variant="secondary"
+                onClick={() => router.push("/preferences")}
+              >
+                Go to Preferences
               </Button>
             ) : (
               <Button

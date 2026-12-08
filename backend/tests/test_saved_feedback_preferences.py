@@ -193,8 +193,11 @@ def test_feedback_lifecycle_reset_and_score_invariance(full_client) -> None:
     assert liked["items"][0]["outfit_id"] == o1_id
 
     # Base ML scores remain invariant despite preferences & feedback,
-    # while personalized_score reflects active feedback.
+    # while liked o1 is excluded from new recommendations and unseen items
+    # reflect active preference memory.
     gen_after = tc.post("/api/v1/recommendations/generate", json={"top_k": 4}).json()
+    assert gen_after["excluded_feedback_count"] == 1
+    assert all(item["id"] != o1_id for item in gen_after["items"])
     before_by_id = {i["id"]: i for i in gen_before["items"]}
     for item in gen_after["items"]:
         assert item["combined_score"] == pytest.approx(

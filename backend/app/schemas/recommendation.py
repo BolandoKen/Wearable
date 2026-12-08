@@ -47,6 +47,7 @@ class RecommendationsListResponse(BaseModel):
     items: list[OutfitRecommendationResponse]
     total_candidates: int
     evaluated_candidates: int
+    excluded_feedback_count: int = 0
     truncated: bool = False
     missing_categories: list[str]
     skipped_garment_ids: list[str]

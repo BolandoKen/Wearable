@@ -219,14 +219,18 @@ def test_generation_ranking_top_k_stable_ids_and_stale_embeddings(rec_client) ->
         0.6 * first["compatibility_score"] + 0.4 * first["ranking_score"]
     )
 
-    # Save & like the top outfit, then regenerate -> stable ID & preserved relations
+    # Save second outfit and like first outfit, then regenerate:
+    # - first is excluded from new recommendations due to feedback
+    # - second keeps its stable ID & preserved SavedOutfit relation
     with SessionLocal() as db:
-        db.add(SavedOutfit(outfit_id=first["id"]))
+        db.add(SavedOutfit(outfit_id=second["id"]))
         db.add(OutfitFeedback(outfit_id=first["id"], feedback="like"))
         db.commit()
 
     gen2 = tc.post("/api/v1/recommendations/generate", json={"top_k": 2}).json()
-    assert gen2["items"][0]["id"] == first["id"]
+    assert gen2["excluded_feedback_count"] == 1
+    assert all(item["id"] != first["id"] for item in gen2["items"])
+    assert any(item["id"] == second["id"] for item in gen2["items"])
 
     # Persistence across simulated restart
     app2 = create_app()
@@ -243,8 +247,9 @@ def test_generation_ranking_top_k_stable_ids_and_stale_embeddings(rec_client) ->
     app2.dependency_overrides[get_db] = _override_db2
     with TestClient(app2) as tc2:
         listed = tc2.get("/api/v1/recommendations?top_k=5").json()
-        assert len(listed["items"]) == 2
-        assert listed["items"][0]["id"] == first["id"]
+        assert listed["excluded_feedback_count"] == 1
+        assert all(item["id"] != first["id"] for item in listed["items"])
+        assert any(item["id"] == second["id"] for item in listed["items"])
 
         detail = tc2.get(f"/api/v1/outfits/{first['id']}").json()
         assert detail["id"] == first["id"]

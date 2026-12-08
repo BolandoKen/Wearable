@@ -130,15 +130,24 @@ export default function RecommendationsPage() {
           <p className={styles.stateTitle}>
             {missingCategories.length > 0
               ? `Add at least one item in ${missingCategories.join(", ")} to generate outfits.`
-              : "No outfit recommendations generated yet."}
+              : recommendations.excludedFeedbackCount > 0
+                ? "You’ve reviewed all available outfit combinations."
+                : "No outfit recommendations generated yet."}
           </p>
           <p className={styles.stateSubtitle}>
-            Each outfit combination requires one Top, one Bottom, and one pair
-            of Shoes.
+            {missingCategories.length > 0
+              ? "Each outfit combination requires one Top, one Bottom, and one pair of Shoes."
+              : recommendations.excludedFeedbackCount > 0
+                ? "Your liked and disliked outfits are saved in preference memory. Add more garments to discover new combinations, or reset feedback in Preferences."
+                : "Each outfit combination requires one Top, one Bottom, and one pair of Shoes."}
           </p>
           {missingCategories.length > 0 ? (
             <Link href="/wardrobe" className={styles.wardrobeLink}>
               Go to My Wardrobe →
+            </Link>
+          ) : recommendations.excludedFeedbackCount > 0 ? (
+            <Link href="/preferences" className={styles.wardrobeLink}>
+              Manage feedback in Preferences →
             </Link>
           ) : (
             <Button variant="primary" onClick={() => void handleGenerate()}>

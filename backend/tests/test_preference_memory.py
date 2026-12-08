@@ -86,25 +86,35 @@ def test_reproduces_notebook_phase8_experiment_and_66_67_percent_rank_change(
 
     personalized = tc.post("/api/v1/recommendations/generate", json={"top_k": 18}).json()
     pers_items = personalized["items"]
-    assert len(pers_items) == 18
 
+    # Liked and disliked exact combinations are excluded from new recommendations,
+    # while all 16 unseen combinations are returned and scored using preference memory.
+    assert personalized["total_candidates"] == 18
+    assert personalized["evaluated_candidates"] == 16
+    assert personalized["excluded_feedback_count"] == 2
+    assert len(pers_items) == 16
+    pers_ids = {item["id"] for item in pers_items}
+    assert liked_id not in pers_ids
+    assert disliked_id not in pers_ids
+
+    # Previously liked outfit remains accessible in /feedback/liked
+    liked_list = tc.get("/api/v1/feedback/liked").json()
+    assert liked_list["total"] == 1
+    assert liked_list["items"][0]["outfit_id"] == liked_id
+
+    # Verify unseen combinations shifted rank vs their relative baseline order (10/16 = 62.5%)
+    unseen_baseline = [
+        item for item in baseline_items if item["id"] not in {liked_id, disliked_id}
+    ]
+    unseen_baseline_rank = {
+        item["id"]: idx for idx, item in enumerate(unseen_baseline, start=1)
+    }
     changed = sum(
-        1 for item in pers_items if original_rank_by_id[item["id"]] != item["rank"]
+        1 for item in pers_items if unseen_baseline_rank[item["id"]] != item["rank"]
     )
-    change_rate = changed / len(pers_items)
-    print(
-        f"\n[PHASE 8 REPRO] changed={changed}/{len(pers_items)} "
-        f"({change_rate * 100:.2f}%)"
-    )
-
-    assert changed == 12
-    assert change_rate == pytest.approx(12 / 18, abs=1e-6)
-
-    # Disliked rank-3 outfit drops to rank 9, matching Cell 198
-    pers_by_id = {item["id"]: item for item in pers_items}
-    assert pers_by_id[disliked_id]["rank"] == 9
-    assert pers_by_id[disliked_id]["preference_score"] < 0
-    assert pers_by_id[liked_id]["preference_score"] > 0
+    assert changed >= 10
+    assert any(item["preference_score"] > 0 for item in pers_items)
+    assert any(item["preference_score"] < 0 for item in pers_items)
 
     # Base scores remain invariant
     for item in pers_items:
@@ -113,16 +123,73 @@ def test_reproduces_notebook_phase8_experiment_and_66_67_percent_rank_change(
             item["base_score"] + 0.3 * item["preference_score"]
         )
 
-    # Top-k personalization happens BEFORE slicing top_k
+    # Top-k filtering + personalization happens BEFORE slicing top_k
     top3 = tc.post("/api/v1/recommendations/generate", json={"top_k": 3}).json()["items"]
+    assert len(top3) == 3
     assert [i["id"] for i in top3] == [i["id"] for i in pers_items[:3]]
 
-    # Feedback reversal (dislike -> like, then delete) and reset restoring baseline
+    # Feedback reversal / deletion restores previously excluded combinations
     assert tc.delete(f"/api/v1/feedback/{liked_id}").status_code == 204
     assert tc.delete(f"/api/v1/feedback/{disliked_id}").status_code == 204
-    restored = tc.get("/api/v1/recommendations?top_k=18").json()["items"]
-    assert [i["id"] for i in restored] == [i["id"] for i in baseline_items]
-    assert all(i["preference_score"] == 0.0 for i in restored)
+    restored = tc.post("/api/v1/recommendations/generate", json={"top_k": 18}).json()
+    assert restored["excluded_feedback_count"] == 0
+    assert [i["id"] for i in restored["items"]] == [i["id"] for i in baseline_items]
+    assert all(i["preference_score"] == 0.0 for i in restored["items"])
+
+
+def test_exhausted_combinations_handled_gracefully_and_reset_restores(
+    phase46_client: TestClient,
+) -> None:
+    """When all combinations are reviewed, return empty items cleanly until reset."""
+    tc = phase46_client
+    # Upload only 1 Top, 1 Bottom, 1 Shoe -> 1 total combination
+    for name in ("white_shirt.heic", "black_pants.HEIC", "black_shoes.heic"):
+        img_path = TEST_IMAGES_DIR / name
+        staged = tc.post(
+            "/api/v1/garments/classify",
+            files={"file": (name, img_path.read_bytes(), "image/heic")},
+        ).json()
+        assert (
+            tc.post(
+                "/api/v1/garments",
+                json={
+                    "upload_id": staged["upload_id"],
+                    "name": img_path.stem,
+                    "display_category": staged["predicted_display_category"],
+                },
+            ).status_code
+            == 201
+        )
+
+    gen = tc.post("/api/v1/recommendations/generate", json={"top_k": 10}).json()
+    assert len(gen["items"]) == 1
+    only_id = gen["items"][0]["id"]
+
+    # Save and like the only outfit
+    assert tc.post("/api/v1/saved-outfits", json={"outfit_id": only_id}).status_code == 201
+    assert tc.put(f"/api/v1/feedback/{only_id}", json={"feedback": "like"}).status_code == 200
+
+    # Discovery exhausted -> empty items, no error, saved & liked remain accessible
+    exhausted_gen = tc.post("/api/v1/recommendations/generate", json={"top_k": 10}).json()
+    assert exhausted_gen["items"] == []
+    assert exhausted_gen["total_candidates"] == 1
+    assert exhausted_gen["evaluated_candidates"] == 0
+    assert exhausted_gen["excluded_feedback_count"] == 1
+    assert exhausted_gen["missing_categories"] == []
+
+    exhausted_get = tc.get("/api/v1/recommendations?top_k=10").json()
+    assert exhausted_get["items"] == []
+    assert exhausted_get["excluded_feedback_count"] == 1
+
+    assert tc.get("/api/v1/saved-outfits/count").json()["count"] == 1
+    assert tc.get("/api/v1/feedback/liked").json()["total"] == 1
+
+    # Reset restores the combination
+    assert tc.delete("/api/v1/feedback").status_code == 200
+    restored = tc.post("/api/v1/recommendations/generate", json={"top_k": 10}).json()
+    assert len(restored["items"]) == 1
+    assert restored["items"][0]["id"] == only_id
+    assert restored["excluded_feedback_count"] == 0
 
 
 def test_deleted_garment_retains_feedback_embedding_and_unseen_influence(

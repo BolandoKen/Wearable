@@ -36,6 +36,7 @@ export interface RecommendationsListResponseDTO {
   items: OutfitRecommendationDTO[];
   total_candidates: number;
   evaluated_candidates: number;
+  excluded_feedback_count?: number;
   truncated: boolean;
   missing_categories: string[];
   skipped_garment_ids: string[];
@@ -48,6 +49,7 @@ export interface RecommendationResult {
   missingCategories: string[];
   totalCandidates: number;
   evaluatedCandidates: number;
+  excludedFeedbackCount: number;
   truncated: boolean;
   generatedAt: string | null;
 }
@@ -179,6 +181,7 @@ function mapRecommendationsResponse(
     missingCategories: dto.missing_categories,
     totalCandidates: dto.total_candidates,
     evaluatedCandidates: dto.evaluated_candidates,
+    excludedFeedbackCount: dto.excluded_feedback_count ?? 0,
     truncated: dto.truncated,
     generatedAt: dto.generated_at,
   };
