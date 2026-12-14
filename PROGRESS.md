@@ -2,18 +2,19 @@
 
 ## Current Phase
 
-**Phase 4.6: Adaptive Preference Memory** — Complete
+**Phase 5: Final UI Polish & Stabilization** — Complete
 
-## Completed Tasks (Phase 4.6)
+## Completed Tasks (Phase 5)
 
-- [x] Added feedback-time 768-dim outfit embedding persistence (`outfit_embedding_blob`, `embedding_dim`) to `OutfitFeedback` via Alembic migration `6644a1f0d9fa` for exact feedback reversal and deleted-garment retention
-- [x] Implemented `preference_memory.py` matching `Adaptive_Wardrobe_ViT_revised.ipynb` (Phase 8, Cells 188–202): L2-normalized mean outfit embeddings, learning rate `0.2`, cosine similarity against derived 768-dim profile, and personalization weight `0.3`
-- [x] Integrated adaptive preference personalization into `POST /api/v1/recommendations/generate` (before `top_k` selection) and `GET /api/v1/recommendations`, preserving `base_score`, `preference_score`, and unbounded `personalized_score` separately
-- [x] **Discovery Filtering:** Excluded exact outfit combinations with existing `like`/`dislike` feedback before `top_k` selection while retaining their feedback-time embeddings in preference memory, added graceful exhausted-combinations states on `Recommendations` and `Overview` (`excluded_feedback_count`), and verified feedback reset restores excluded combinations (`26/26` pytest + Playwright E2E passed)
-- [x] Updated frontend score displays (`Match score` for bounded base ML `%`, decimal `Personalized rank score` when active, and `How it scored` explanations) and removed unsupported style/color preference controls from `/preferences` without deleting database records
-- [x] Reproduced the notebook Phase 8 experiment (`12/18` = **66.67%** ranking change rate, Rank 3 → Rank 9 on disliked outfit) and verified `25/25` pytest tests, `npx tsc --noEmit`, `npm run lint`, `npm run build`, and Playwright E2E integration tests
+- [x] Removed automatic recommendation regeneration after like/dislike feedback in `WardrobeContext.tsx` (`setOutfitFeedback`), keeping the current four outfits displayed in place until the user explicitly clicks **Generate Outfits** while preserving backend discovery filtering on manual regeneration
+- [x] Added subtle, `prefers-reduced-motion`-aware card entrance animations (`useInViewOnce`, `animations.module.css`) and skeleton placeholders (`CardSkeletons.tsx`) across Overview, My Wardrobe, Recommendations, Saved Outfits, and Preferences
+- [x] Enhanced the Add Clothing modal (`AddClothingModal.tsx`) with smooth `grid-template-rows` height transitions, an animated garment scanning overlay, CSS spinner + indeterminate activity bar, and fade/slide reveal for classification results and error/retry states
+- [x] Integrated muted `jiggicons-react` interaction icons (`Upload`, `Saved`, `Bookmark`, `Heart`, `Flash`) with `lucide-react` fallbacks (`Loader2`, `Info`, `ThumbsDown`) and refined active/press button states (`Button.module.css`)
+- [x] Verified `26/26` backend pytest tests, `npx tsc --noEmit`, `npm run lint`, and `npm run build`
 
 ## Completed Phases
+
+- [x] **Phase 4.6:** Adaptive Preference Memory (feedback-time 768-dim outfit embeddings, `preference_memory.py`, personalized ranking, discovery filtering, `66.67%` notebook parity)
 
 - [x] **Phase 4.5:** Frontend–Backend Integration across all 5 Next.js routes + manual testing fixes (HEIC → JPEG conversion, dropzone UX, image fallbacks, wrapping, label updates)
 - [x] **Phase 4.4:** Saved Outfits, Feedback & Preferences API (`/api/v1/saved-outfits`, `/api/v1/feedback`, `/api/v1/preferences`)

@@ -598,18 +598,8 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         await upsertFeedback(outfitId, feedback);
       }
       await refreshFeedback();
-      if (state.recommendations.featured !== null) {
-        await generateOutfits();
-      } else {
-        await refreshRecommendations();
-      }
     },
-    [
-      refreshFeedback,
-      state.recommendations.featured,
-      generateOutfits,
-      refreshRecommendations,
-    ]
+    [refreshFeedback]
   );
 
   const resetFeedbackHistory = useCallback(async (): Promise<void> => {

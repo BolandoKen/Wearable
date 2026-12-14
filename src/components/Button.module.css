@@ -11,7 +11,15 @@
   line-height: var(--leading-default);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 120ms ease-out;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .button:focus-visible {
@@ -43,8 +51,19 @@
   background-color: var(--color-bg-nav-active);
   border-color: var(--color-text-primary);
   color: var(--color-text-nav-active);
+  font-weight: var(--font-weight-semibold);
 }
 
 .fullWidth {
   width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+
+  .button:active:not(:disabled) {
+    transform: none;
+  }
 }
