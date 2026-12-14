@@ -139,6 +139,123 @@
   display: none;
 }
 
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cardWrapper {
+  transition:
+    opacity 220ms ease-out,
+    transform 220ms ease-out;
+}
+
+.cardExiting {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  pointer-events: none;
+}
+
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background-color: rgba(31, 31, 31, 0.35);
+  animation: modalFadeIn 200ms ease-out both;
+}
+
+.modalDialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(460px, 100%);
+  padding: var(--space-6);
+  background-color: var(--color-bg-canvas);
+  border: var(--border-width-thin) solid var(--color-border-card);
+  animation: modalDialogIn 240ms ease-out both;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.modalTitle {
+  color: var(--color-text-primary);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-default);
+}
+
+.modalClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-text-emphasis);
+  border-radius: var(--radius-sm);
+}
+
+.modalClose:hover:not(:disabled) {
+  background-color: var(--color-bg-sidebar);
+}
+
+.modalClose:focus-visible {
+  outline: 2px solid var(--color-brand-olive-grey);
+  outline-offset: 2px;
+}
+
+.modalBody {
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  line-height: var(--leading-default);
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.destructiveButton {
+  background-color: var(--color-text-danger);
+  border-color: var(--color-text-danger);
+  color: var(--color-bg-canvas);
+}
+
+.destructiveButton:hover:not(:disabled) {
+  filter: brightness(0.9);
+  background-color: var(--color-text-danger);
+}
+
+.destructiveButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 @media (max-width: 1120px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -193,5 +310,23 @@
 
   .viewMoreMobile {
     display: inline-flex;
+  }
+
+  .modalActions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardWrapper,
+  .modalBackdrop,
+  .modalDialog {
+    animation: none;
+    transition: none;
+  }
+
+  .cardExiting {
+    transform: none;
   }
 }

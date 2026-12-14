@@ -13,6 +13,7 @@ from backend.app.db.session import get_db
 from backend.app.models.outfit import Outfit, build_combination_key
 from backend.app.repositories.feedback_repository import FeedbackRepository
 from backend.app.repositories.outfit_repository import OutfitRepository
+from backend.app.repositories.saved_outfit_repository import SavedOutfitRepository
 from backend.app.routers._serializers import serialize_outfit_items
 from backend.app.schemas.recommendation import (
     GenerateRecommendationsRequest,
@@ -130,7 +131,11 @@ async def generate_recommendations(
     truncated = total_candidates > max_candidates
 
     feedback_repo = FeedbackRepository(db)
-    excluded_keys = feedback_repo.list_feedback_combination_keys()
+    saved_repo = SavedOutfitRepository(db)
+    excluded_keys = (
+        feedback_repo.list_feedback_combination_keys()
+        | saved_repo.list_saved_combination_keys()
+    )
     profile = feedback_repo.compute_preference_profile()
 
     candidate_triplets: list[tuple] = []
@@ -269,7 +274,11 @@ def list_recommendations(
     total_candidates = len(pool.tops) * len(pool.bottoms) * len(pool.shoes)
     all_outfits = repo.list_valid_ranked_outfits(top_k=None)
     feedback_repo = FeedbackRepository(db)
-    excluded_keys = feedback_repo.list_feedback_combination_keys()
+    saved_repo = SavedOutfitRepository(db)
+    excluded_keys = (
+        feedback_repo.list_feedback_combination_keys()
+        | saved_repo.list_saved_combination_keys()
+    )
     profile = feedback_repo.compute_preference_profile()
 
     eligible_outfits = [

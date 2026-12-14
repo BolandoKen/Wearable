@@ -184,8 +184,14 @@ def test_exhausted_combinations_handled_gracefully_and_reset_restores(
     assert tc.get("/api/v1/saved-outfits/count").json()["count"] == 1
     assert tc.get("/api/v1/feedback/liked").json()["total"] == 1
 
-    # Reset restores the combination
+    # Resetting feedback while still saved keeps the saved combination excluded
     assert tc.delete("/api/v1/feedback").status_code == 200
+    still_saved = tc.post("/api/v1/recommendations/generate", json={"top_k": 10}).json()
+    assert still_saved["items"] == []
+    assert still_saved["excluded_feedback_count"] == 1
+
+    # Unsaving when no feedback remains restores the combination
+    assert tc.delete(f"/api/v1/saved-outfits/{only_id}").status_code == 204
     restored = tc.post("/api/v1/recommendations/generate", json={"top_k": 10}).json()
     assert len(restored["items"]) == 1
     assert restored["items"][0]["id"] == only_id
@@ -219,3 +225,95 @@ def test_deleted_garment_retains_feedback_embedding_and_unseen_influence(
     assert reset["cleared_count"] == 1
     after_reset = tc.get("/api/v1/recommendations?top_k=18").json()["items"]
     assert all(item["preference_score"] == 0.0 for item in after_reset)
+
+
+def test_discovery_filtering_saved_liked_disliked_and_restoration(
+    phase46_client: TestClient,
+) -> None:
+    """Verify saved-only, liked-only, disliked-only, combined states, and restoration."""
+    tc = phase46_client
+    _upload_all_8_test_images(tc)
+
+    baseline = tc.post("/api/v1/recommendations/generate", json={"top_k": 18}).json()
+    items = baseline["items"]
+    assert len(items) == 18
+
+    saved_only = items[0]
+    liked_only = items[1]
+    disliked_only = items[2]
+    saved_and_liked = items[3]
+    saved_and_disliked = items[4]
+
+    # 1. Saved-only excludes exact combination without altering preference memory
+    assert tc.post("/api/v1/saved-outfits", json={"outfit_id": saved_only["id"]}).status_code == 201
+    after_save = tc.post("/api/v1/recommendations/generate", json={"top_k": 18}).json()
+    assert after_save["total_candidates"] == 18
+    assert after_save["evaluated_candidates"] == 17
+    assert after_save["excluded_feedback_count"] == 1
+    assert saved_only["combination_key"] not in {i["combination_key"] for i in after_save["items"]}
+    assert all(i["preference_score"] == 0.0 for i in after_save["items"])
+
+    # GET /recommendations also excludes saved-only before top_k
+    get_after_save = tc.get("/api/v1/recommendations?top_k=18").json()
+    assert saved_only["combination_key"] not in {i["combination_key"] for i in get_after_save["items"]}
+
+    # Individual garments from saved_only still appear in other combinations
+    saved_garment_ids = {g["garment_id"] for g in saved_only["items"]}
+    remaining_garment_ids = {
+        g["garment_id"] for item in after_save["items"] for g in item["items"]
+    }
+    assert saved_garment_ids.issubset(remaining_garment_ids)
+
+    # 2. Add liked-only, disliked-only, saved+liked, and saved+disliked
+    assert tc.put(f"/api/v1/feedback/{liked_only['id']}", json={"feedback": "like"}).status_code == 200
+    assert tc.put(f"/api/v1/feedback/{disliked_only['id']}", json={"feedback": "dislike"}).status_code == 200
+
+    assert tc.post("/api/v1/saved-outfits", json={"outfit_id": saved_and_liked["id"]}).status_code == 201
+    assert tc.put(f"/api/v1/feedback/{saved_and_liked['id']}", json={"feedback": "like"}).status_code == 200
+
+    assert tc.post("/api/v1/saved-outfits", json={"outfit_id": saved_and_disliked["id"]}).status_code == 201
+    assert tc.put(f"/api/v1/feedback/{saved_and_disliked['id']}", json={"feedback": "dislike"}).status_code == 200
+
+    combined_gen = tc.post("/api/v1/recommendations/generate", json={"top_k": 18}).json()
+    excluded_combo_keys = {
+        saved_only["combination_key"],
+        liked_only["combination_key"],
+        disliked_only["combination_key"],
+        saved_and_liked["combination_key"],
+        saved_and_disliked["combination_key"],
+    }
+    assert combined_gen["total_candidates"] == 18
+    assert combined_gen["evaluated_candidates"] == 13
+    assert combined_gen["excluded_feedback_count"] == 5
+    returned_keys = {i["combination_key"] for i in combined_gen["items"]}
+    assert returned_keys.isdisjoint(excluded_combo_keys)
+    # Preference memory remains active from liked/disliked outfits
+    assert any(abs(i["preference_score"]) > 1e-4 for i in combined_gen["items"])
+
+    # GET /recommendations matches exclusion for all 5 combinations
+    combined_get = tc.get("/api/v1/recommendations?top_k=18").json()
+    assert {i["combination_key"] for i in combined_get["items"]}.isdisjoint(excluded_combo_keys)
+
+    # 3. Unsaving saved-only restores its eligibility immediately
+    assert tc.delete(f"/api/v1/saved-outfits/{saved_only['id']}").status_code == 204
+    after_unsave_only = tc.post("/api/v1/recommendations/generate", json={"top_k": 18}).json()
+    assert after_unsave_only["excluded_feedback_count"] == 4
+    assert saved_only["combination_key"] in {
+        i["combination_key"] for i in after_unsave_only["items"]
+    }
+
+    # 4. Unsaving saved+liked keeps it excluded while feedback remains
+    assert tc.delete(f"/api/v1/saved-outfits/{saved_and_liked['id']}").status_code == 204
+    after_unsave_liked = tc.post("/api/v1/recommendations/generate", json={"top_k": 18}).json()
+    assert after_unsave_liked["excluded_feedback_count"] == 4
+    assert saved_and_liked["combination_key"] not in {
+        i["combination_key"] for i in after_unsave_liked["items"]
+    }
+
+    # Removing its like feedback restores eligibility
+    assert tc.delete(f"/api/v1/feedback/{saved_and_liked['id']}").status_code == 204
+    after_unsave_and_unlike = tc.post("/api/v1/recommendations/generate", json={"top_k": 18}).json()
+    assert after_unsave_and_unlike["excluded_feedback_count"] == 3
+    assert saved_and_liked["combination_key"] in {
+        i["combination_key"] for i in after_unsave_and_unlike["items"]
+    }

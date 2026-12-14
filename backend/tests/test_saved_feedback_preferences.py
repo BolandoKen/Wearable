@@ -216,9 +216,11 @@ def test_feedback_lifecycle_reset_and_score_invariance(full_client) -> None:
     assert tc.get("/api/v1/feedback").json()["total"] == 0
 
     # Baseline rankings and zero preference_score are restored after reset
+    # (saved o1 remains excluded until unsaved)
     gen_reset = tc.post("/api/v1/recommendations/generate", json={"top_k": 4}).json()
+    assert gen_reset["excluded_feedback_count"] == 1
     assert [i["id"] for i in gen_reset["items"]] == [
-        i["id"] for i in gen_before["items"]
+        i["id"] for i in gen_before["items"] if i["id"] != o1_id
     ]
     assert all(i["preference_score"] == 0.0 for i in gen_reset["items"])
 
@@ -227,6 +229,14 @@ def test_feedback_lifecycle_reset_and_score_invariance(full_client) -> None:
     prefs = tc.get("/api/v1/preferences").json()
     assert prefs["styles"] == ["Minimal", "Casual"]
     assert prefs["colors"] == ["Black", "White"]
+
+    # Unsaving o1 restores all 4 baseline outfits
+    assert tc.delete(f"/api/v1/saved-outfits/{o1_id}").status_code == 204
+    gen_restored = tc.post("/api/v1/recommendations/generate", json={"top_k": 4}).json()
+    assert gen_restored["excluded_feedback_count"] == 0
+    assert [i["id"] for i in gen_restored["items"]] == [
+        i["id"] for i in gen_before["items"]
+    ]
 
 
 def test_preferences_validation_dedup_empty_and_restart(full_client) -> None:

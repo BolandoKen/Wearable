@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/Button";
 import { OutfitCardSkeleton } from "@/components/CardSkeletons";
 import { OutfitDetail } from "@/components/OutfitDetail";
@@ -46,6 +46,9 @@ export default function SavedOutfitsPage() {
   const [loadedKey, setLoadedKey] = useState("");
   const [listError, setListError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
+  const [removingOutfitId, setRemovingOutfitId] = useState<string | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
 
   const currentKey = `${sortBy}|${visibleCount}|${savedOutfitsVersion}`;
   const isLoadingList = loadedKey !== currentKey && listError === null;
@@ -107,14 +110,33 @@ export default function SavedOutfitsPage() {
     );
   }, [detailOutfitId, resolvedItems]);
 
-  const handleRemove = async (outfitId: string) => {
+  const handleRequestRemove = (outfitId: string) => {
+    if (isRemoving) return;
     setActionError(null);
+    setPendingRemoveId(outfitId);
+  };
+
+  const handleConfirmRemove = async () => {
+    if (!pendingRemoveId || isRemoving) return;
+    const targetId = pendingRemoveId;
+    setActionError(null);
+    setIsRemoving(true);
+    setRemovingOutfitId(targetId);
+
     try {
-      await removeSavedOutfit(outfitId);
+      await removeSavedOutfit(targetId);
+      setPendingRemoveId(null);
+      if (detailOutfitId === targetId) {
+        setDetailOutfitId(null);
+      }
     } catch (error) {
+      setPendingRemoveId(null);
       setActionError(
         getErrorMessage(error, "Unable to remove saved outfit.")
       );
+    } finally {
+      setRemovingOutfitId(null);
+      setIsRemoving(false);
     }
   };
 
@@ -235,13 +257,19 @@ export default function SavedOutfitsPage() {
             aria-busy={isLoadingList}
           >
             {resolvedItems.map((savedOutfit, index) => (
-              <SavedOutfitCard
+              <div
                 key={savedOutfit.id}
-                savedOutfit={savedOutfit}
-                animationIndex={index}
-                onViewOutfit={() => setDetailOutfitId(savedOutfit.id)}
-                onRemove={() => void handleRemove(savedOutfit.id)}
-              />
+                className={`${styles.cardWrapper} ${
+                  removingOutfitId === savedOutfit.id ? styles.cardExiting : ""
+                }`}
+              >
+                <SavedOutfitCard
+                  savedOutfit={savedOutfit}
+                  animationIndex={index}
+                  onViewOutfit={() => setDetailOutfitId(savedOutfit.id)}
+                  onRemove={() => handleRequestRemove(savedOutfit.id)}
+                />
+              </div>
             ))}
           </section>
 
@@ -290,7 +318,11 @@ export default function SavedOutfitsPage() {
         onClose={() => setDetailOutfitId(null)}
         onToggleSave={() => {
           if (activeDetailOutfit) {
-            void handleToggleSave(activeDetailOutfit.id);
+            if (savedOutfitIds.includes(activeDetailOutfit.id)) {
+              handleRequestRemove(activeDetailOutfit.id);
+            } else {
+              void handleToggleSave(activeDetailOutfit.id);
+            }
           }
         }}
         onFeedbackChange={(next) => {
@@ -299,6 +331,114 @@ export default function SavedOutfitsPage() {
           }
         }}
       />
+
+      <RemoveSavedOutfitModal
+        isOpen={Boolean(pendingRemoveId)}
+        isRemoving={isRemoving}
+        onCancel={() => {
+          if (!isRemoving) setPendingRemoveId(null);
+        }}
+        onConfirm={() => void handleConfirmRemove()}
+      />
     </AppShell>
+  );
+}
+
+interface RemoveSavedOutfitModalProps {
+  isOpen: boolean;
+  isRemoving: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+function RemoveSavedOutfitModal({
+  isOpen,
+  isRemoving,
+  onCancel,
+  onConfirm,
+}: RemoveSavedOutfitModalProps) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const timer = window.setTimeout(() => {
+      cancelButtonRef.current?.focus();
+    }, 0);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isRemoving) {
+        event.preventDefault();
+        onCancel();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen, isRemoving, onCancel]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className={styles.modalBackdrop}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !isRemoving) {
+          onCancel();
+        }
+      }}
+    >
+      <div
+        className={styles.modalDialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+      >
+        <div className={styles.modalHeader}>
+          <h2 id={titleId} className={styles.modalTitle}>
+            Remove saved outfit?
+          </h2>
+          <button
+            type="button"
+            className={styles.modalClose}
+            aria-label="Close confirmation"
+            disabled={isRemoving}
+            onClick={onCancel}
+          >
+            <X size={18} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+        <p id={descriptionId} className={styles.modalBody}>
+          This outfit will be removed from your saved collection.
+        </p>
+        <div className={styles.modalActions}>
+          <Button
+            ref={cancelButtonRef}
+            variant="secondary"
+            disabled={isRemoving}
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            className={styles.destructiveButton}
+            disabled={isRemoving}
+            onClick={onConfirm}
+          >
+            {isRemoving ? "Removing…" : "Remove outfit"}
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -220,7 +220,7 @@ def test_generation_ranking_top_k_stable_ids_and_stale_embeddings(rec_client) ->
     )
 
     # Save second outfit and like first outfit, then regenerate:
-    # - first is excluded from new recommendations due to feedback
+    # - both first (liked) and second (saved) are excluded from new recommendations
     # - second keeps its stable ID & preserved SavedOutfit relation
     with SessionLocal() as db:
         db.add(SavedOutfit(outfit_id=second["id"]))
@@ -228,9 +228,8 @@ def test_generation_ranking_top_k_stable_ids_and_stale_embeddings(rec_client) ->
         db.commit()
 
     gen2 = tc.post("/api/v1/recommendations/generate", json={"top_k": 2}).json()
-    assert gen2["excluded_feedback_count"] == 1
-    assert all(item["id"] != first["id"] for item in gen2["items"])
-    assert any(item["id"] == second["id"] for item in gen2["items"])
+    assert gen2["excluded_feedback_count"] == 2
+    assert all(item["id"] not in {first["id"], second["id"]} for item in gen2["items"])
 
     # Persistence across simulated restart
     app2 = create_app()
@@ -247,13 +246,15 @@ def test_generation_ranking_top_k_stable_ids_and_stale_embeddings(rec_client) ->
     app2.dependency_overrides[get_db] = _override_db2
     with TestClient(app2) as tc2:
         listed = tc2.get("/api/v1/recommendations?top_k=5").json()
-        assert listed["excluded_feedback_count"] == 1
-        assert all(item["id"] != first["id"] for item in listed["items"])
-        assert any(item["id"] == second["id"] for item in listed["items"])
+        assert listed["excluded_feedback_count"] == 2
+        assert all(item["id"] not in {first["id"], second["id"]} for item in listed["items"])
 
         detail = tc2.get(f"/api/v1/outfits/{first['id']}").json()
         assert detail["id"] == first["id"]
         assert len(detail["items"]) == 3
+
+        saved_detail = tc2.get(f"/api/v1/outfits/{second['id']}").json()
+        assert saved_detail["id"] == second["id"]
 
     # Delete a garment -> removed from GET /recommendations, but GET /outfits/{id} stays valid
     del_resp = tc.delete("/api/v1/garments/g-t1")

@@ -27,6 +27,14 @@ class SavedOutfitRepository:
     def count_saved(self) -> int:
         return int(self.db.execute(select(func.count(SavedOutfit.id))).scalar_one())
 
+    def list_saved_combination_keys(self) -> set[str]:
+        """Return canonical combination keys for all saved outfits."""
+        stmt = (
+            select(Outfit.combination_key)
+            .join(SavedOutfit, SavedOutfit.outfit_id == Outfit.id)
+        )
+        return set(self.db.execute(stmt).scalars().all())
+
     def list_saved(
         self,
         *,
