@@ -1,8 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Flash, type JiggiconHandle } from "jiggicons-react";
 import { Button } from "@/components/Button";
+import {
+  FeaturedOutfitSkeleton,
+  OutfitCardSkeleton,
+} from "@/components/CardSkeletons";
 import { FeaturedOutfit } from "@/components/FeaturedOutfit";
 import { OutfitDetail } from "@/components/OutfitDetail";
 import { OutfitRecommendationCard } from "@/components/OutfitRecommendationCard";
@@ -29,6 +34,7 @@ export default function RecommendationsPage() {
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [detailOutfitId, setDetailOutfitId] = useState<string | null>(null);
+  const generateFlashRef = useRef<JiggiconHandle>(null);
 
   const handleGenerate = async () => {
     setActionError(null);
@@ -97,9 +103,21 @@ export default function RecommendationsPage() {
             variant="primary"
             className={styles.generateButton}
             disabled={isBusy}
-            onClick={() => void handleGenerate()}
+            onClick={() => {
+              generateFlashRef.current?.play();
+              void handleGenerate();
+            }}
           >
-            {isGeneratingRecommendations ? "Generating…" : "Generate Outfits"}
+            <Flash
+              ref={generateFlashRef}
+              size={16}
+              variant="outline"
+              animate="hover"
+              sound={false}
+            />
+            <span>
+              {isGeneratingRecommendations ? "Generating…" : "Generate Outfits"}
+            </span>
           </Button>
         </div>
       </header>
@@ -118,12 +136,36 @@ export default function RecommendationsPage() {
           </Button>
         </div>
       ) : isBusy ? (
-        <div className={styles.stateBox} aria-busy="true">
-          <p className={styles.stateTitle}>
-            {isGeneratingRecommendations
-              ? "Scoring outfit combinations from your wardrobe…"
-              : "Loading outfit recommendations…"}
-          </p>
+        <div
+          aria-busy="true"
+          aria-label={
+            isGeneratingRecommendations
+              ? "Scoring outfit combinations from your wardrobe"
+              : "Loading outfit recommendations"
+          }
+        >
+          <section className={styles.section}>
+            <div className={styles.sectionHeader}>
+              <h2 className={styles.sectionTitle}>Picked for you</h2>
+              <p className={styles.sectionMeta}>
+                {isGeneratingRecommendations
+                  ? "Scoring outfit combinations from your wardrobe…"
+                  : "Loading outfit recommendations…"}
+              </p>
+            </div>
+            <FeaturedOutfitSkeleton />
+          </section>
+
+          <section className={styles.section}>
+            <div className={styles.sectionHeader}>
+              <h2 className={styles.sectionTitle}>More ways to wear it</h2>
+            </div>
+            <div className={styles.alternativesGrid}>
+              {Array.from({ length: 3 }, (_, index) => (
+                <OutfitCardSkeleton key={index} />
+              ))}
+            </div>
+          </section>
         </div>
       ) : missingCategories.length > 0 || !featured ? (
         <div className={styles.stateBox}>
@@ -151,7 +193,13 @@ export default function RecommendationsPage() {
             </Link>
           ) : (
             <Button variant="primary" onClick={() => void handleGenerate()}>
-              Generate Outfits
+              <Flash
+                size={16}
+                variant="outline"
+                animate="hover"
+                sound={false}
+              />
+              <span>Generate Outfits</span>
             </Button>
           )}
         </div>
@@ -199,11 +247,12 @@ export default function RecommendationsPage() {
               </div>
 
               <div className={styles.alternativesGrid}>
-                {alternatives.map((outfit) => (
+                {alternatives.map((outfit, index) => (
                   <OutfitRecommendationCard
                     key={outfit.id}
                     outfit={outfit}
                     isSaved={savedOutfitIds.includes(outfit.id)}
+                    animationIndex={index}
                     onViewOutfit={() => setDetailOutfitId(outfit.id)}
                     onToggleSave={() => void handleToggleSave(outfit.id)}
                   />

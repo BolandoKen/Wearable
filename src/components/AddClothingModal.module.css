@@ -1,3 +1,66 @@
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes scanSweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0.4;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(250%);
+    opacity: 0.4;
+  }
+}
+
+@keyframes analyzingSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .backdrop {
   position: fixed;
   inset: 0;
@@ -7,6 +70,7 @@
   justify-content: center;
   padding: var(--space-6);
   background-color: rgba(31, 31, 31, 0.35);
+  animation: modalFadeIn 220ms ease-out both;
 }
 
 .dialog {
@@ -19,6 +83,7 @@
   padding: var(--space-10);
   background-color: var(--color-bg-canvas);
   border: var(--border-width-thin) solid var(--color-border-card);
+  animation: modalDialogIn 260ms ease-out both;
 }
 
 .mobileTopBar {
@@ -143,6 +208,30 @@
   line-height: var(--leading-default);
 }
 
+.previewCollapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-top: calc(var(--space-6) * -1);
+  pointer-events: none;
+  transition:
+    grid-template-rows 280ms ease-out,
+    opacity 220ms ease-out,
+    margin-top 280ms ease-out;
+}
+
+.previewCollapseOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 0;
+  pointer-events: auto;
+}
+
+.previewCollapseInner {
+  overflow: hidden;
+  min-height: 0;
+}
+
 .previewCard {
   display: flex;
   align-items: center;
@@ -150,12 +239,43 @@
   background-color: var(--color-bg-canvas);
 }
 
-.previewImage {
+.previewMediaWrapper {
+  position: relative;
   width: 128px;
   height: 128px;
-  object-fit: cover;
   flex-shrink: 0;
+  overflow: hidden;
   background-color: var(--color-bg-placeholder);
+}
+
+.previewImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.scanOverlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(62, 50, 38, 0.08);
+  pointer-events: none;
+  animation: modalFadeIn 200ms ease-out both;
+}
+
+.scanBeam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 40%;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(231, 219, 195, 0.42) 82%,
+    rgba(62, 50, 38, 0.28) 100%
+  );
+  border-bottom: 1.5px solid rgba(62, 50, 38, 0.55);
+  animation: scanSweep 1.7s ease-in-out infinite;
 }
 
 .previewBody {
@@ -266,9 +386,71 @@
 .detectionPanel {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--space-2);
+  min-height: 84px;
   padding: var(--space-4);
   background-color: var(--color-bg-sidebar);
+  border: var(--border-width-thin) solid transparent;
+  transition:
+    border-color 220ms ease-out,
+    background-color 220ms ease-out;
+}
+
+.detectionPanelAnalyzing {
+  border-color: var(--color-border-card);
+}
+
+.detectionPanelSuccess {
+  border-color: var(--color-border-card);
+}
+
+.detectionPanelError {
+  border-color: rgba(140, 45, 45, 0.35);
+}
+
+.detectionContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.resultReveal {
+  animation: fadeSlideIn 280ms ease-out both;
+}
+
+.spinner {
+  animation: spin 900ms linear infinite;
+  color: var(--color-brand-olive-grey);
+  flex-shrink: 0;
+}
+
+.errorIcon {
+  color: var(--color-text-danger);
+  flex-shrink: 0;
+}
+
+.detectionTitleError {
+  color: var(--color-text-danger);
+}
+
+.analyzingBarTrack {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  margin-top: var(--space-1);
+  background-color: var(--color-border-divider);
+  overflow: hidden;
+}
+
+.analyzingBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 35%;
+  height: 100%;
+  background-color: var(--color-brand-olive-grey);
+  animation: analyzingSweep 1.4s ease-in-out infinite;
 }
 
 .detectionHeader {
@@ -299,14 +481,13 @@
 }
 
 .heicFallback {
-  width: 72px;
-  height: 72px;
-  flex-shrink: 0;
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: var(--space-1);
+  padding: var(--space-2);
   background-color: var(--color-bg-canvas);
   border: var(--border-width-thin) solid var(--color-border-card);
   color: var(--color-text-subtle);
@@ -386,6 +567,14 @@
     margin-top: var(--space-2);
   }
 
+  .previewCollapse {
+    margin-top: calc(var(--space-5) * -1);
+  }
+
+  .previewCollapseOpen {
+    margin-top: 0;
+  }
+
   .previewCard {
     flex-direction: column;
     align-items: stretch;
@@ -394,7 +583,7 @@
     border: var(--border-width-thin) solid var(--color-border-card);
   }
 
-  .previewImage {
+  .previewMediaWrapper {
     width: 100%;
     height: 180px;
   }
@@ -431,5 +620,31 @@
   .footerCancelButton,
   .footerConfirmButton {
     width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .dialog,
+  .scanOverlay,
+  .scanBeam,
+  .spinner,
+  .analyzingBar,
+  .resultReveal {
+    animation: none;
+  }
+
+  .previewCollapse,
+  .detectionPanel {
+    transition: none;
+  }
+
+  .scanBeam {
+    display: none;
+  }
+
+  .analyzingBar {
+    width: 100%;
+    opacity: 0.45;
   }
 }

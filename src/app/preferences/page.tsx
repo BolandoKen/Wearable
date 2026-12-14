@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/Button";
+import { OutfitCardSkeleton } from "@/components/CardSkeletons";
 import { OutfitDetail } from "@/components/OutfitDetail";
 import { SavedOutfitCard } from "@/components/SavedOutfitCard";
 import { LOCAL_USER_PROFILE } from "@/constants/user";
@@ -117,8 +118,14 @@ export default function PreferencesPage() {
             </Button>
           </div>
         ) : isLoadingFeedback && likedOutfits.length === 0 ? (
-          <div className={styles.emptyLiked} aria-busy="true">
-            <p className={styles.emptyTitle}>Loading liked outfits…</p>
+          <div
+            className={styles.likedGrid}
+            aria-busy="true"
+            aria-label="Loading liked outfits"
+          >
+            {Array.from({ length: 3 }, (_, index) => (
+              <OutfitCardSkeleton key={index} />
+            ))}
           </div>
         ) : likedOutfits.length === 0 ? (
           <div className={styles.emptyLiked}>
@@ -130,13 +137,14 @@ export default function PreferencesPage() {
           </div>
         ) : (
           <div className={styles.likedGrid}>
-            {likedOutfits.map((liked) => (
+            {likedOutfits.map((liked, index) => (
               <SavedOutfitCard
                 key={liked.id}
                 outfit={liked.outfit}
                 metaLabel="Liked"
                 actionLabel="Unlike"
                 mobileLayout="stacked-action"
+                animationIndex={index}
                 onViewOutfit={() => setDetailOutfitId(liked.id)}
                 onRemove={() => void handleFeedback(liked.id, null)}
               />

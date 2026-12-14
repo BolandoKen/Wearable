@@ -2,8 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Flash, type JiggiconHandle } from "jiggicons-react";
 import { Button } from "@/components/Button";
+import {
+  FeaturedOutfitSkeleton,
+  GarmentCardSkeleton,
+} from "@/components/CardSkeletons";
 import { FeaturedOutfit } from "@/components/FeaturedOutfit";
 import { GarmentCard } from "@/components/GarmentCard";
 import { OutfitDetail } from "@/components/OutfitDetail";
@@ -38,6 +43,7 @@ export default function OverviewPage() {
 
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const generateFlashRef = useRef<JiggiconHandle>(null);
 
   const featuredOutfit = recommendations.featured;
   const isFeaturedSaved = featuredOutfit
@@ -102,9 +108,19 @@ export default function OverviewPage() {
             variant="primary"
             className={styles.generateButton}
             disabled={isGeneratingRecommendations}
-            onClick={() => router.push("/recommendations")}
+            onClick={() => {
+              generateFlashRef.current?.play();
+              router.push("/recommendations");
+            }}
           >
-            Generate Outfit
+            <Flash
+              ref={generateFlashRef}
+              size={16}
+              variant="outline"
+              animate="hover"
+              sound={false}
+            />
+            <span>Generate Outfit</span>
           </Button>
         </div>
       </header>
@@ -142,12 +158,15 @@ export default function OverviewPage() {
             </Button>
           </div>
         ) : isLoadingRecommendations || isGeneratingRecommendations ? (
-          <div className={styles.statusBox} aria-busy="true">
-            <p className={styles.statusText}>
-              {isGeneratingRecommendations
-                ? "Generating outfit recommendations…"
-                : "Loading today’s outfit…"}
-            </p>
+          <div
+            aria-busy="true"
+            aria-label={
+              isGeneratingRecommendations
+                ? "Generating outfit recommendations"
+                : "Loading today’s outfit"
+            }
+          >
+            <FeaturedOutfitSkeleton />
           </div>
         ) : !featuredOutfit ? (
           <div className={styles.statusBox}>
@@ -177,7 +196,13 @@ export default function OverviewPage() {
                 variant="primary"
                 onClick={() => void handleGenerateOutfit()}
               >
-                Generate Outfit
+                <Flash
+                  size={16}
+                  variant="outline"
+                  animate="hover"
+                  sound={false}
+                />
+                <span>Generate Outfit</span>
               </Button>
             )}
           </div>
@@ -219,8 +244,14 @@ export default function OverviewPage() {
             </Button>
           </div>
         ) : isLoadingWardrobe && recentGarments.length === 0 ? (
-          <div className={styles.statusBox} aria-busy="true">
-            <p className={styles.statusText}>Loading recent garments…</p>
+          <div
+            className={styles.recentGrid}
+            aria-busy="true"
+            aria-label="Loading recent garments"
+          >
+            {Array.from({ length: 5 }, (_, index) => (
+              <GarmentCardSkeleton key={index} />
+            ))}
           </div>
         ) : recentGarments.length === 0 ? (
           <div className={styles.statusBox}>
@@ -236,8 +267,12 @@ export default function OverviewPage() {
           </div>
         ) : (
           <div className={styles.recentGrid}>
-            {recentGarments.map((garment) => (
-              <GarmentCard key={garment.id} garment={garment} />
+            {recentGarments.map((garment, index) => (
+              <GarmentCard
+                key={garment.id}
+                garment={garment}
+                animationIndex={index}
+              />
             ))}
           </div>
         )}

@@ -52,6 +52,9 @@
 }
 
 .textAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--color-text-emphasis);
   font-size: var(--text-md);
   font-weight: var(--font-weight-regular);

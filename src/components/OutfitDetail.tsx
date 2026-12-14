@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { X } from "lucide-react";
+import { ThumbsDown, X } from "lucide-react";
+import { Bookmark, Heart, type JiggiconHandle } from "jiggicons-react";
 import type { FeedbackState, Outfit } from "@/types/wardrobe";
 import { Button } from "@/components/Button";
 import { CompatibilityPanel } from "@/components/CompatibilityPanel";
@@ -34,6 +35,8 @@ export function OutfitDetail({
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const bookmarkRef = useRef<JiggiconHandle>(null);
+  const heartRef = useRef<JiggiconHandle>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -178,11 +181,22 @@ export function OutfitDetail({
               variant="secondary"
               selected={feedback === "like"}
               aria-pressed={feedback === "like"}
-              onClick={() =>
-                onFeedbackChange(feedback === "like" ? null : "like")
-              }
+              onClick={() => {
+                const next = feedback === "like" ? null : "like";
+                if (next === "like") {
+                  heartRef.current?.play();
+                }
+                onFeedbackChange(next);
+              }}
             >
-              Like
+              <Heart
+                ref={heartRef}
+                size={16}
+                variant={feedback === "like" ? "solid" : "outline"}
+                animate="none"
+                sound={false}
+              />
+              <span>Like</span>
             </Button>
             <Button
               variant="secondary"
@@ -192,7 +206,8 @@ export function OutfitDetail({
                 onFeedbackChange(feedback === "dislike" ? null : "dislike")
               }
             >
-              Dislike
+              <ThumbsDown size={15} strokeWidth={1.6} aria-hidden="true" />
+              <span>Dislike</span>
             </Button>
           </div>
         </div>
@@ -211,9 +226,21 @@ export function OutfitDetail({
             variant="primary"
             className={styles.footerSaveButton}
             aria-pressed={isSaved}
-            onClick={onToggleSave}
+            onClick={() => {
+              if (!isSaved) {
+                bookmarkRef.current?.play();
+              }
+              onToggleSave();
+            }}
           >
-            {isSaved ? "Saved" : "Save outfit"}
+            <Bookmark
+              ref={bookmarkRef}
+              size={16}
+              variant={isSaved ? "solid" : "outline"}
+              animate="none"
+              sound={false}
+            />
+            <span>{isSaved ? "Saved" : "Save outfit"}</span>
           </Button>
         </footer>
       </div>

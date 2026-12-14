@@ -1,6 +1,13 @@
+"use client";
+
+import { useRef } from "react";
+import { ThumbsDown } from "lucide-react";
+import { Bookmark, Heart, type JiggiconHandle } from "jiggicons-react";
 import type { FeedbackState, Outfit } from "@/types/wardrobe";
 import { Button } from "@/components/Button";
 import { GarmentImage } from "@/components/GarmentImage";
+import { useInViewOnce } from "@/hooks/useInViewOnce";
+import animStyles from "@/styles/animations.module.css";
 import styles from "./FeaturedOutfit.module.css";
 
 export interface FeaturedOutfitProps {
@@ -22,10 +29,18 @@ export function FeaturedOutfit({
   onToggleSave,
   onFeedbackChange,
 }: FeaturedOutfitProps) {
+  const { ref, hasEntered } = useInViewOnce<HTMLElement>();
+  const bookmarkRef = useRef<JiggiconHandle>(null);
+  const heartRef = useRef<JiggiconHandle>(null);
   const isRecommendation = variant === "recommendation";
 
   return (
-    <article className={styles.card}>
+    <article
+      ref={ref}
+      className={`${styles.card} ${animStyles.cardEntrance} ${
+        hasEntered ? animStyles.cardEntranceVisible : ""
+      }`}
+    >
       <div className={styles.composition}>
         {outfit.garments.map((garment) => (
           <div key={garment.id} className={styles.garmentColumn}>
@@ -84,9 +99,21 @@ export function FeaturedOutfit({
               <Button
                 variant="primary"
                 aria-pressed={isSaved}
-                onClick={onToggleSave}
+                onClick={() => {
+                  if (!isSaved) {
+                    bookmarkRef.current?.play();
+                  }
+                  onToggleSave();
+                }}
               >
-                {isSaved ? "Saved" : "Save outfit"}
+                <Bookmark
+                  ref={bookmarkRef}
+                  size={16}
+                  variant={isSaved ? "solid" : "outline"}
+                  animate="none"
+                  sound={false}
+                />
+                <span>{isSaved ? "Saved" : "Save outfit"}</span>
               </Button>
               <Button variant="secondary" onClick={onViewOutfit}>
                 View details
@@ -97,11 +124,22 @@ export function FeaturedOutfit({
                 variant="secondary"
                 selected={feedback === "like"}
                 aria-pressed={feedback === "like"}
-                onClick={() =>
-                  onFeedbackChange?.(feedback === "like" ? null : "like")
-                }
+                onClick={() => {
+                  const next = feedback === "like" ? null : "like";
+                  if (next === "like") {
+                    heartRef.current?.play();
+                  }
+                  onFeedbackChange?.(next);
+                }}
               >
-                Like
+                <Heart
+                  ref={heartRef}
+                  size={16}
+                  variant={feedback === "like" ? "solid" : "outline"}
+                  animate="none"
+                  sound={false}
+                />
+                <span>Like</span>
               </Button>
               <Button
                 variant="secondary"
@@ -111,7 +149,8 @@ export function FeaturedOutfit({
                   onFeedbackChange?.(feedback === "dislike" ? null : "dislike")
                 }
               >
-                Dislike
+                <ThumbsDown size={15} strokeWidth={1.6} aria-hidden="true" />
+                <span>Dislike</span>
               </Button>
             </div>
           </div>
@@ -124,9 +163,21 @@ export function FeaturedOutfit({
               variant="secondary"
               selected={isSaved}
               aria-pressed={isSaved}
-              onClick={onToggleSave}
+              onClick={() => {
+                if (!isSaved) {
+                  bookmarkRef.current?.play();
+                }
+                onToggleSave();
+              }}
             >
-              {isSaved ? "Saved" : "Save"}
+              <Bookmark
+                ref={bookmarkRef}
+                size={16}
+                variant={isSaved ? "solid" : "outline"}
+                animate="none"
+                sound={false}
+              />
+              <span>{isSaved ? "Saved" : "Save"}</span>
             </Button>
           </div>
         )}

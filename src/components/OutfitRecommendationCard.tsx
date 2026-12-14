@@ -1,11 +1,18 @@
+"use client";
+
+import { useRef, type CSSProperties } from "react";
+import { Bookmark, type JiggiconHandle } from "jiggicons-react";
 import type { Outfit } from "@/types/wardrobe";
 import { Button } from "@/components/Button";
 import { GarmentImage } from "@/components/GarmentImage";
+import { useInViewOnce } from "@/hooks/useInViewOnce";
+import animStyles from "@/styles/animations.module.css";
 import styles from "./OutfitRecommendationCard.module.css";
 
 export interface OutfitRecommendationCardProps {
   outfit: Outfit;
   isSaved: boolean;
+  animationIndex?: number;
   onViewOutfit: () => void;
   onToggleSave: () => void;
 }
@@ -13,11 +20,25 @@ export interface OutfitRecommendationCardProps {
 export function OutfitRecommendationCard({
   outfit,
   isSaved,
+  animationIndex = 0,
   onViewOutfit,
   onToggleSave,
 }: OutfitRecommendationCardProps) {
+  const { ref, hasEntered } = useInViewOnce<HTMLElement>();
+  const desktopBookmarkRef = useRef<JiggiconHandle>(null);
+  const mobileBookmarkRef = useRef<JiggiconHandle>(null);
+  const entranceStyle = {
+    "--entrance-delay": `${(animationIndex % 6) * 50}ms`,
+  } as CSSProperties;
+
   return (
-    <article className={styles.card}>
+    <article
+      ref={ref}
+      style={entranceStyle}
+      className={`${styles.card} ${animStyles.cardEntrance} ${
+        hasEntered ? animStyles.cardEntranceVisible : ""
+      }`}
+    >
       <div className={styles.thumbnails}>
         {outfit.garments.map((garment) => (
           <GarmentImage
@@ -49,9 +70,21 @@ export function OutfitRecommendationCard({
           type="button"
           className={`${styles.textAction} ${isSaved ? styles.savedAction : ""}`}
           aria-pressed={isSaved}
-          onClick={onToggleSave}
+          onClick={() => {
+            if (!isSaved) {
+              desktopBookmarkRef.current?.play();
+            }
+            onToggleSave();
+          }}
         >
-          {isSaved ? "Saved" : "Save"}
+          <Bookmark
+            ref={desktopBookmarkRef}
+            size={15}
+            variant={isSaved ? "solid" : "outline"}
+            animate="none"
+            sound={false}
+          />
+          <span>{isSaved ? "Saved" : "Save"}</span>
         </button>
       </div>
 
@@ -63,9 +96,21 @@ export function OutfitRecommendationCard({
           variant="secondary"
           selected={isSaved}
           aria-pressed={isSaved}
-          onClick={onToggleSave}
+          onClick={() => {
+            if (!isSaved) {
+              mobileBookmarkRef.current?.play();
+            }
+            onToggleSave();
+          }}
         >
-          {isSaved ? "Saved" : "Save"}
+          <Bookmark
+            ref={mobileBookmarkRef}
+            size={15}
+            variant={isSaved ? "solid" : "outline"}
+            animate="none"
+            sound={false}
+          />
+          <span>{isSaved ? "Saved" : "Save"}</span>
         </Button>
       </div>
     </article>

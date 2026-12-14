@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/Button";
+import { OutfitCardSkeleton } from "@/components/CardSkeletons";
 import { OutfitDetail } from "@/components/OutfitDetail";
 import { SavedOutfitCard } from "@/components/SavedOutfitCard";
 import { SavedOutfitsEmptyState } from "@/components/SavedOutfitsEmptyState";
@@ -187,9 +188,15 @@ export default function SavedOutfitsPage() {
           </Button>
         </div>
       ) : isLoadingList && resolvedItems.length === 0 ? (
-        <div className={styles.footerBar} aria-busy="true">
-          <p className={styles.showingText}>Loading saved outfits…</p>
-        </div>
+        <section
+          className={styles.grid}
+          aria-label="Loading saved outfits"
+          aria-busy="true"
+        >
+          {Array.from({ length: 3 }, (_, index) => (
+            <OutfitCardSkeleton key={index} />
+          ))}
+        </section>
       ) : isEmpty ? (
         <SavedOutfitsEmptyState />
       ) : (
@@ -227,10 +234,11 @@ export default function SavedOutfitsPage() {
             aria-label="Saved outfit collection"
             aria-busy={isLoadingList}
           >
-            {resolvedItems.map((savedOutfit) => (
+            {resolvedItems.map((savedOutfit, index) => (
               <SavedOutfitCard
                 key={savedOutfit.id}
                 savedOutfit={savedOutfit}
+                animationIndex={index}
                 onViewOutfit={() => setDetailOutfitId(savedOutfit.id)}
                 onRemove={() => void handleRemove(savedOutfit.id)}
               />

@@ -1,0 +1,56 @@
+/*
+ * Reusable subtle entrance and loading animations.
+ * Preserves Wearable's understated editorial aesthetic and respects prefers-reduced-motion.
+ */
+
+.cardEntrance {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 300ms ease-out,
+    transform 300ms ease-out;
+  transition-delay: var(--entrance-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.cardEntranceVisible {
+  opacity: 1;
+  transform: translateY(0);
+  will-change: auto;
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeletonBlock {
+  background: linear-gradient(
+    90deg,
+    var(--color-bg-placeholder) 25%,
+    var(--color-bg-sidebar) 50%,
+    var(--color-bg-placeholder) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardEntrance,
+  .cardEntranceVisible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+    transition-delay: 0ms;
+    will-change: auto;
+  }
+
+  .skeletonBlock {
+    animation: none;
+    background: var(--color-bg-placeholder);
+  }
+}

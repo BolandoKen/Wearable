@@ -9,7 +9,12 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from "react";
-import { ChevronDown, Info, Loader2, Upload, X } from "lucide-react";
+import { ChevronDown, Info, Loader2, X } from "lucide-react";
+import {
+  Saved,
+  Upload as JiggiconUpload,
+  type JiggiconHandle,
+} from "jiggicons-react";
 import { Button } from "@/components/Button";
 import {
   getErrorMessage,
@@ -144,6 +149,7 @@ function AddClothingDialogContent({
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadIconRef = useRef<JiggiconHandle>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   const classifyAbortRef = useRef<AbortController | null>(null);
@@ -517,6 +523,9 @@ function AddClothingDialogContent({
           onDragOver={(event) => {
             if (isDropzoneDisabled) return;
             event.preventDefault();
+            if (!isDragging) {
+              uploadIconRef.current?.play();
+            }
             setIsDragging(true);
           }}
           onDragLeave={() => setIsDragging(false)}
@@ -528,11 +537,13 @@ function AddClothingDialogContent({
             handleDrop(event);
           }}
         >
-          <Upload
+          <JiggiconUpload
+            ref={uploadIconRef}
             size={20}
-            strokeWidth={1.5}
+            variant="outline"
+            animate="hover"
+            sound={false}
             className={styles.uploadIcon}
-            aria-hidden="true"
           />
           <p className={styles.dropzoneTitle}>
             {isDropzoneDisabled
@@ -565,77 +576,93 @@ function AddClothingDialogContent({
           </p>
         )}
 
-        {previewUrl && (
-          <div className={styles.previewCard}>
-            {previewFailed ? (
-              <div className={styles.heicFallback}>
-                <span>HEIC Preview N/A</span>
-              </div>
-            ) : (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={previewUrl}
-                alt={fileName ?? "Selected garment preview"}
-                className={styles.previewImage}
-                onError={() => setPreviewFailed(true)}
-              />
-            )}
-            <div className={styles.previewBody}>
-              <p className={styles.previewFilename}>{fileName}</p>
-              <p className={styles.previewMeta}>
-                {fileSizeLabel} &nbsp;·&nbsp;{" "}
-                {isClassifying
-                  ? "Analyzing image..."
-                  : classificationError
-                    ? "Classification failed"
-                    : "Ready"}
-              </p>
+        <div
+          className={`${styles.previewCollapse} ${
+            previewUrl ? styles.previewCollapseOpen : ""
+          }`}
+          aria-hidden={!previewUrl}
+        >
+          <div className={styles.previewCollapseInner}>
+            {previewUrl && (
+              <div className={styles.previewCard}>
+                <div className={styles.previewMediaWrapper}>
+                  {previewFailed ? (
+                    <div className={styles.heicFallback}>
+                      <span>HEIC Preview N/A</span>
+                    </div>
+                  ) : (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={previewUrl}
+                      alt={fileName ?? "Selected garment preview"}
+                      className={styles.previewImage}
+                      onError={() => setPreviewFailed(true)}
+                    />
+                  )}
+                  {isClassifying && (
+                    <div className={styles.scanOverlay} aria-hidden="true">
+                      <div className={styles.scanBeam} />
+                    </div>
+                  )}
+                </div>
+                <div className={styles.previewBody}>
+                  <p className={styles.previewFilename}>{fileName}</p>
+                  <p className={styles.previewMeta}>
+                    {fileSizeLabel} &nbsp;·&nbsp;{" "}
+                    {isClassifying
+                      ? "Analyzing garment…"
+                      : classificationError
+                        ? "Classification failed"
+                        : "Ready"}
+                  </p>
 
-              <div className={styles.previewLinksDesktop}>
-                <button
-                  type="button"
-                  className={styles.inlineLink}
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isSubmitting}
-                >
-                  Replace image
-                </button>
-                {!isEditing && (
-                  <>
-                    <span aria-hidden="true">·</span>
+                  <div className={styles.previewLinksDesktop}>
                     <button
                       type="button"
                       className={styles.inlineLink}
-                      onClick={handleRemoveImage}
+                      onClick={() => fileInputRef.current?.click()}
                       disabled={isSubmitting}
                     >
-                      Remove
+                      Replace image
                     </button>
-                  </>
-                )}
-              </div>
+                    {!isEditing && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <button
+                          type="button"
+                          className={styles.inlineLink}
+                          onClick={handleRemoveImage}
+                          disabled={isSubmitting}
+                        >
+                          Remove
+                        </button>
+                      </>
+                    )}
+                  </div>
 
-              <div className={styles.previewActionsMobile}>
-                <Button
-                  variant="secondary"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isSubmitting}
-                >
-                  Replace image
-                </Button>
-                {!isEditing && (
-                  <Button
-                    variant="secondary"
-                    onClick={handleRemoveImage}
-                    disabled={isSubmitting}
-                  >
-                    Remove
-                  </Button>
-                )}
+                  <div className={styles.previewActionsMobile}>
+                    <Button
+                      variant="secondary"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isSubmitting}
+                    >
+                      Replace image
+                    </Button>
+                    {!isEditing && (
+                      <Button
+                        variant="secondary"
+                        onClick={handleRemoveImage}
+                        disabled={isSubmitting}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
           </div>
-        )}
+        </div>
 
         <div className={styles.formGrid}>
           <div className={styles.field}>
@@ -684,57 +711,112 @@ function AddClothingDialogContent({
           </div>
         </div>
 
-        <div className={styles.detectionPanel} aria-live="polite">
-          <div className={styles.detectionHeader}>
-            {isClassifying ? (
-              <Loader2
-                size={16}
-                strokeWidth={1.6}
-                className="animate-spin"
-                aria-hidden="true"
-              />
-            ) : (
-              <Info size={16} strokeWidth={1.6} aria-hidden="true" />
-            )}
-            <p className={styles.detectionTitle}>
-              {isEditing
-                ? selectedFile
-                  ? "New image ready — embedding updates on save"
-                  : `Current category: ${category || editingGarment?.category}`
+        <div
+          className={`${styles.detectionPanel} ${
+            isClassifying
+              ? styles.detectionPanelAnalyzing
+              : classificationError
+                ? styles.detectionPanelError
+                : classification
+                  ? styles.detectionPanelSuccess
+                  : ""
+          }`}
+          aria-live="polite"
+        >
+          <div
+            key={
+              isEditing
+                ? "editing"
                 : isClassifying
-                  ? "Analyzing garment with ViT..."
+                  ? "analyzing"
                   : classificationError
-                    ? "Classification unavailable"
+                    ? "error"
                     : classification
-                      ? `Detected: ${classification.predictedDisplayCategory} · ${confidencePercent}% confidence`
-                      : "Waiting for garment image"}
-            </p>
-          </div>
-          <p className={styles.detectionBody}>
-            {isEditing
-              ? "Update the name or category, or replace the image to regenerate its visual embedding."
-              : isClassifying
-                ? "Extracting ViT visual features and predicting category..."
-                : classificationError
-                  ? classificationError
-                  : classification
-                    ? category &&
-                      category !== classification.predictedDisplayCategory
-                      ? `Overridden to ${category}. Confirm below to save this garment.`
-                      : "You can adjust the garment name or category above before saving."
-                    : "Upload a clothing photo above to run automatic ViT category detection."}
-          </p>
-          {!isEditing && classificationError && selectedFile && !isClassifying && (
-            <div className={styles.detectionActions}>
-              <button
-                type="button"
-                className={styles.inlineLink}
-                onClick={() => void runClassification(selectedFile)}
+                      ? `result-${classification.uploadId}`
+                      : "idle"
+            }
+            className={`${styles.detectionContent} ${
+              !isEditing && (isClassifying || classification || classificationError)
+                ? styles.resultReveal
+                : ""
+            }`}
+          >
+            <div className={styles.detectionHeader}>
+              {isClassifying ? (
+                <Loader2
+                  size={16}
+                  strokeWidth={1.6}
+                  className={styles.spinner}
+                  aria-hidden="true"
+                />
+              ) : !isEditing && !classificationError && classification ? (
+                <Saved
+                  size={16}
+                  variant="outline"
+                  animate="mount"
+                  sound={false}
+                />
+              ) : (
+                <Info
+                  size={16}
+                  strokeWidth={1.6}
+                  className={
+                    !isEditing && classificationError ? styles.errorIcon : undefined
+                  }
+                  aria-hidden="true"
+                />
+              )}
+              <p
+                className={`${styles.detectionTitle} ${
+                  !isEditing && classificationError
+                    ? styles.detectionTitleError
+                    : ""
+                }`}
               >
-                Retry classification
-              </button>
+                {isEditing
+                  ? selectedFile
+                    ? "New image ready — embedding updates on save"
+                    : `Current category: ${category || editingGarment?.category}`
+                  : isClassifying
+                    ? "Analyzing garment…"
+                    : classificationError
+                      ? "Classification unavailable"
+                      : classification
+                        ? `Detected: ${classification.predictedDisplayCategory} · ${confidencePercent}% confidence`
+                        : "Waiting for garment image"}
+              </p>
             </div>
-          )}
+            <p className={styles.detectionBody}>
+              {isEditing
+                ? "Update the name or category, or replace the image to regenerate its visual embedding."
+                : isClassifying
+                  ? "Extracting ViT visual features and predicting category…"
+                  : classificationError
+                    ? classificationError
+                    : classification
+                      ? category &&
+                        category !== classification.predictedDisplayCategory
+                        ? `Overridden to ${category}. Confirm below to save this garment.`
+                        : "You can adjust the garment name or category above before saving."
+                      : "Upload a clothing photo above to run automatic ViT category detection."}
+            </p>
+            {!isEditing && isClassifying && (
+              <div className={styles.analyzingBarTrack} aria-hidden="true">
+                <div className={styles.analyzingBar} />
+              </div>
+            )}
+            {!isEditing && classificationError && selectedFile && !isClassifying && (
+              <div className={styles.detectionActions}>
+                <button
+                  type="button"
+                  className={styles.inlineLink}
+                  onClick={() => void runClassification(selectedFile)}
+                >
+                  Retry classification
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className={styles.divider} aria-hidden="true" />

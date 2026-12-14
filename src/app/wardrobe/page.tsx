@@ -7,6 +7,7 @@ import {
   type AddClothingPayload,
 } from "@/components/AddClothingModal";
 import { Button } from "@/components/Button";
+import { GarmentCardSkeleton } from "@/components/CardSkeletons";
 import { GarmentCard } from "@/components/GarmentCard";
 import { useWardrobe } from "@/context/WardrobeContext";
 import { AppShell } from "@/layouts/AppShell";
@@ -294,9 +295,15 @@ export default function WardrobePage() {
           </Button>
         </div>
       ) : isLoadingList && items.length === 0 ? (
-        <div className={styles.emptyState} aria-busy="true">
-          <p className={styles.emptyTitle}>Loading your wardrobe…</p>
-        </div>
+        <section
+          className={styles.garmentGrid}
+          aria-label="Loading wardrobe garments"
+          aria-busy="true"
+        >
+          {Array.from({ length: ITEMS_PER_PAGE }, (_, index) => (
+            <GarmentCardSkeleton key={index} imageHeightVariant="wardrobe" />
+          ))}
+        </section>
       ) : items.length === 0 ? (
         hasActiveFilters ? (
           <div className={styles.emptyState}>
@@ -328,13 +335,14 @@ export default function WardrobePage() {
           aria-label="Wardrobe garments"
           aria-busy={isLoadingList}
         >
-          {items.map((garment) => (
+          {items.map((garment, index) => (
             <GarmentCard
               key={garment.id}
               garment={garment}
               metaMode="category"
               imageHeightVariant="wardrobe"
               showMenu
+              animationIndex={index}
               onEditGarment={handleOpenEdit}
               onRemoveGarment={(target) => void handleRemoveGarment(target)}
             />

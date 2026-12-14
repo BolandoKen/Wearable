@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { MoreHorizontal } from "lucide-react";
 import type { Garment } from "@/types/wardrobe";
 import { GarmentImage } from "@/components/GarmentImage";
+import { useInViewOnce } from "@/hooks/useInViewOnce";
+import animStyles from "@/styles/animations.module.css";
 import styles from "./GarmentCard.module.css";
 
 export interface GarmentCardProps {
@@ -13,6 +15,7 @@ export interface GarmentCardProps {
   imageHeightVariant?: "overview" | "wardrobe";
   showAction?: boolean;
   showMenu?: boolean;
+  animationIndex?: number;
   onViewGarment?: (garment: Garment) => void;
   onEditGarment?: (garment: Garment) => void;
   onRemoveGarment?: (garment: Garment) => void;
@@ -25,12 +28,14 @@ export function GarmentCard({
   imageHeightVariant = "overview",
   showAction = false,
   showMenu = false,
+  animationIndex = 0,
   onViewGarment,
   onEditGarment,
   onRemoveGarment,
 }: GarmentCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
+  const { hasEntered } = useInViewOnce(cardRef);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -110,11 +115,18 @@ export function GarmentCard({
       </div>
     ) : null;
 
+  const entranceStyle = {
+    "--entrance-delay": `${(animationIndex % 6) * 50}ms`,
+  } as CSSProperties;
+
   return (
     <article
       ref={cardRef}
+      style={entranceStyle}
       className={`${styles.card} ${
         layout === "horizontal" ? styles.horizontal : styles.vertical
+      } ${animStyles.cardEntrance} ${
+        hasEntered ? animStyles.cardEntranceVisible : ""
       }`}
     >
       <GarmentImage

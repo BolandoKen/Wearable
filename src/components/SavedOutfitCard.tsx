@@ -1,6 +1,11 @@
+"use client";
+
+import type { CSSProperties } from "react";
 import type { Outfit, SavedOutfit } from "@/types/wardrobe";
 import { Button } from "@/components/Button";
 import { GarmentImage } from "@/components/GarmentImage";
+import { useInViewOnce } from "@/hooks/useInViewOnce";
+import animStyles from "@/styles/animations.module.css";
 import styles from "./SavedOutfitCard.module.css";
 
 export interface SavedOutfitCardProps {
@@ -9,6 +14,7 @@ export interface SavedOutfitCardProps {
   metaLabel?: string;
   actionLabel?: string;
   mobileLayout?: "split" | "stacked-action";
+  animationIndex?: number;
   onViewOutfit: () => void;
   onRemove: () => void;
 }
@@ -19,9 +25,11 @@ export function SavedOutfitCard({
   metaLabel,
   actionLabel = "Remove",
   mobileLayout = "split",
+  animationIndex = 0,
   onViewOutfit,
   onRemove,
 }: SavedOutfitCardProps) {
+  const { ref, hasEntered } = useInViewOnce<HTMLElement>();
   const outfit = directOutfit ?? savedOutfit?.outfit;
   if (!outfit) return null;
 
@@ -31,8 +39,18 @@ export function SavedOutfitCard({
       outfit.garments.length === 1 ? "garment" : "garments"
     }`;
 
+  const entranceStyle = {
+    "--entrance-delay": `${(animationIndex % 6) * 50}ms`,
+  } as CSSProperties;
+
   return (
-    <article className={styles.card}>
+    <article
+      ref={ref}
+      style={entranceStyle}
+      className={`${styles.card} ${animStyles.cardEntrance} ${
+        hasEntered ? animStyles.cardEntranceVisible : ""
+      }`}
+    >
       <div className={styles.thumbnails}>
         {outfit.garments.map((garment) => (
           <GarmentImage
