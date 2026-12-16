@@ -31,6 +31,10 @@ import { DISPLAY_CATEGORIES } from "@/utils/categories";
 import styles from "./AddClothingModal.module.css";
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+const IMAGE_FADE_IN_MS = 200;
+const MIN_PROCESSING_DURATION_MS = 1400;
+const GLOW_FADEOUT_MS = 250;
+const GLOW_SETTLE_MS = 750;
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -72,6 +76,15 @@ interface ClassificationState {
   confidence: number;
   expiresAt: string;
 }
+
+type AiProcessingPhase =
+  | "idle"
+  | "image-entering"
+  | "analyzing"
+  | "glow-fading"
+  | "revealing"
+  | "settled"
+  | "error";
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) {
@@ -154,6 +167,7 @@ function AddClothingDialogContent({
   const objectUrlRef = useRef<string | null>(null);
   const classifyAbortRef = useRef<AbortController | null>(null);
   const classifySeqRef = useRef(0);
+  const aiTimersRef = useRef<number[]>([]);
 
   const [garmentName, setGarmentName] = useState(
     editingGarment?.name ?? ""
@@ -176,12 +190,29 @@ function AddClothingDialogContent({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [isClassifying, setIsClassifying] = useState(false);
+  const [aiPhase, setAiPhase] = useState<AiProcessingPhase>("idle");
   const [classification, setClassification] =
     useState<ClassificationState | null>(null);
   const [classificationError, setClassificationError] = useState<string | null>(
     null
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const clearAiTimers = useCallback(() => {
+    for (const timerId of aiTimersRef.current) {
+      window.clearTimeout(timerId);
+    }
+    aiTimersRef.current = [];
+  }, []);
+
+  const scheduleAiTimer = useCallback((fn: () => void, delayMs: number) => {
+    const id = window.setTimeout(() => {
+      aiTimersRef.current = aiTimersRef.current.filter((t) => t !== id);
+      fn();
+    }, delayMs);
+    aiTimersRef.current.push(id);
+    return id;
+  }, []);
 
   const revokeObjectUrl = useCallback(() => {
     if (objectUrlRef.current) {
@@ -191,11 +222,12 @@ function AddClothingDialogContent({
   }, []);
 
   const abortClassification = useCallback(() => {
+    clearAiTimers();
     if (classifyAbortRef.current) {
       classifyAbortRef.current.abort();
       classifyAbortRef.current = null;
     }
-  }, []);
+  }, [clearAiTimers]);
 
   useEffect(() => {
     return () => {
@@ -253,22 +285,66 @@ function AddClothingDialogContent({
   }, [onClose, isSubmitting]);
 
   const runClassification = useCallback(
-    async (file: File) => {
+    async (file: File, options?: { skipImageFade?: boolean }) => {
       abortClassification();
       const seq = ++classifySeqRef.current;
       const controller = new AbortController();
       classifyAbortRef.current = controller;
+
+      const prefersReducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
       setIsClassifying(true);
       setClassification(null);
       setClassificationError(null);
       setErrorMessage(null);
 
+      // Start model inference immediately at t=0
+      const startedAt = performance.now();
+      const classifyPromise = classifyGarmentImage(file, controller.signal);
+
+      if (prefersReducedMotion || options?.skipImageFade) {
+        setAiPhase("analyzing");
+      } else {
+        setAiPhase("image-entering");
+        scheduleAiTimer(() => {
+          if (seq === classifySeqRef.current) {
+            setAiPhase("analyzing");
+          }
+        }, IMAGE_FADE_IN_MS);
+      }
+
       try {
-        const result = await classifyGarmentImage(file, controller.signal);
+        const result = await classifyPromise;
         if (seq !== classifySeqRef.current) {
           return;
         }
+
+        if (!prefersReducedMotion) {
+          const elapsed = performance.now() - startedAt;
+          const remainingMinMs = Math.max(
+            0,
+            MIN_PROCESSING_DURATION_MS - elapsed
+          );
+          if (remainingMinMs > 0) {
+            await new Promise<void>((resolve) => {
+              scheduleAiTimer(resolve, remainingMinMs);
+            });
+          }
+          if (seq !== classifySeqRef.current) {
+            return;
+          }
+
+          setAiPhase("glow-fading");
+          await new Promise<void>((resolve) => {
+            scheduleAiTimer(resolve, GLOW_FADEOUT_MS);
+          });
+          if (seq !== classifySeqRef.current) {
+            return;
+          }
+        }
+
         setClassification({
           uploadId: result.upload_id,
           predictedDisplayCategory: result.predicted_display_category,
@@ -278,18 +354,31 @@ function AddClothingDialogContent({
         });
         setCategory(result.predicted_display_category);
         setIsClassifying(false);
+
+        if (prefersReducedMotion) {
+          setAiPhase("settled");
+        } else {
+          setAiPhase("revealing");
+          scheduleAiTimer(() => {
+            if (seq === classifySeqRef.current) {
+              setAiPhase("settled");
+            }
+          }, GLOW_SETTLE_MS);
+        }
       } catch (error) {
         if (isAbortError(error) || seq !== classifySeqRef.current) {
           return;
         }
+        clearAiTimers();
         setClassification(null);
         setClassificationError(
           getErrorMessage(error, "Unable to classify the selected image.")
         );
         setIsClassifying(false);
+        setAiPhase("error");
       }
     },
-    [abortClassification]
+    [abortClassification, clearAiTimers, scheduleAiTimer]
   );
 
   const handleSelectedFile = (rawFile: File) => {
@@ -364,6 +453,7 @@ function AddClothingDialogContent({
     setClassification(null);
     setClassificationError(null);
     setIsClassifying(false);
+    setAiPhase("idle");
     setErrorMessage(null);
     if (!isEditing) {
       setGarmentName("");
@@ -438,6 +528,15 @@ function AddClothingDialogContent({
   const confidencePercent = classification
     ? Math.round(classification.confidence * 100)
     : null;
+
+  const isGlowVisible = !isEditing && aiPhase === "analyzing";
+  const isGlowFading = !isEditing && aiPhase === "glow-fading";
+  const isCategoryAnalyzing =
+    !isEditing &&
+    (aiPhase === "image-entering" ||
+      aiPhase === "analyzing" ||
+      aiPhase === "glow-fading");
+  const isCategoryRevealing = !isEditing && aiPhase === "revealing";
 
   return (
     <div
@@ -586,31 +685,49 @@ function AddClothingDialogContent({
             {previewUrl && (
               <div className={styles.previewCard}>
                 <div className={styles.previewMediaWrapper}>
-                  {previewFailed ? (
-                    <div className={styles.heicFallback}>
-                      <span>HEIC Preview N/A</span>
-                    </div>
-                  ) : (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={previewUrl}
-                      alt={fileName ?? "Selected garment preview"}
-                      className={styles.previewImage}
-                      onError={() => setPreviewFailed(true)}
+                  <div
+                    className={`${styles.aiAura} ${
+                      isGlowVisible
+                        ? styles.aiAuraVisible
+                        : isGlowFading
+                          ? styles.aiAuraFading
+                          : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <div className={styles.previewMediaClip}>
+                    {previewFailed ? (
+                      <div key={previewUrl} className={styles.heicFallback}>
+                        <span>HEIC Preview N/A</span>
+                      </div>
+                    ) : (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        key={previewUrl}
+                        src={previewUrl}
+                        alt={fileName ?? "Selected garment preview"}
+                        className={styles.previewImage}
+                        onError={() => setPreviewFailed(true)}
+                      />
+                    )}
+                    <div
+                      className={`${styles.aiWaveOverlay} ${
+                        isGlowVisible
+                          ? styles.aiWaveOverlayVisible
+                          : isGlowFading
+                            ? styles.aiWaveOverlayFading
+                            : ""
+                      }`}
+                      aria-hidden="true"
                     />
-                  )}
-                  {isClassifying && (
-                    <div className={styles.scanOverlay} aria-hidden="true">
-                      <div className={styles.scanBeam} />
-                    </div>
-                  )}
+                  </div>
                 </div>
                 <div className={styles.previewBody}>
                   <p className={styles.previewFilename}>{fileName}</p>
                   <p className={styles.previewMeta}>
                     {fileSizeLabel} &nbsp;·&nbsp;{" "}
                     {isClassifying
-                      ? "Analyzing garment…"
+                      ? "Analyzing garment..."
                       : classificationError
                         ? "Classification failed"
                         : "Ready"}
@@ -688,19 +805,33 @@ function AddClothingDialogContent({
               <select
                 id={categorySelectId}
                 value={category}
-                onChange={(event) =>
-                  setCategory(event.target.value as GarmentCategory | "")
-                }
-                className={styles.select}
+                onChange={(event) => {
+                  if (aiPhase === "revealing") {
+                    setAiPhase("settled");
+                  }
+                  setCategory(event.target.value as GarmentCategory | "");
+                }}
+                className={`${styles.select} ${
+                  isCategoryAnalyzing ? styles.selectAnalyzing : ""
+                } ${isCategoryRevealing ? styles.selectRevealing : ""} ${
+                  isCategoryRevealing && category ? styles.selectTextHidden : ""
+                }`}
                 disabled={isSubmitting}
               >
-                <option value="">Select category</option>
+                <option value="">
+                  {isCategoryAnalyzing ? "Analyzing garment..." : "Select category"}
+                </option>
                 {DISPLAY_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
                 ))}
               </select>
+              {isCategoryRevealing && category && (
+                <span className={styles.selectValueReveal} aria-hidden="true">
+                  {category}
+                </span>
+              )}
               <ChevronDown
                 size={16}
                 strokeWidth={1.6}
@@ -713,13 +844,15 @@ function AddClothingDialogContent({
 
         <div
           className={`${styles.detectionPanel} ${
-            isClassifying
+            isCategoryAnalyzing
               ? styles.detectionPanelAnalyzing
               : classificationError
                 ? styles.detectionPanelError
-                : classification
-                  ? styles.detectionPanelSuccess
-                  : ""
+                : isCategoryRevealing
+                  ? styles.detectionPanelRevealing
+                  : classification
+                    ? styles.detectionPanelSuccess
+                    : ""
           }`}
           aria-live="polite"
         >
@@ -755,6 +888,9 @@ function AddClothingDialogContent({
                   variant="outline"
                   animate="mount"
                   sound={false}
+                  className={`${styles.successIcon} ${
+                    aiPhase === "settled" ? styles.successIconSettled : ""
+                  }`}
                 />
               ) : (
                 <Info
@@ -778,7 +914,7 @@ function AddClothingDialogContent({
                     ? "New image ready — embedding updates on save"
                     : `Current category: ${category || editingGarment?.category}`
                   : isClassifying
-                    ? "Analyzing garment…"
+                    ? "Analyzing garment..."
                     : classificationError
                       ? "Classification unavailable"
                       : classification
@@ -790,7 +926,7 @@ function AddClothingDialogContent({
               {isEditing
                 ? "Update the name or category, or replace the image to regenerate its visual embedding."
                 : isClassifying
-                  ? "Extracting ViT visual features and predicting category…"
+                  ? "Extracting ViT visual features and predicting category..."
                   : classificationError
                     ? classificationError
                     : classification
@@ -800,17 +936,14 @@ function AddClothingDialogContent({
                         : "You can adjust the garment name or category above before saving."
                       : "Upload a clothing photo above to run automatic ViT category detection."}
             </p>
-            {!isEditing && isClassifying && (
-              <div className={styles.analyzingBarTrack} aria-hidden="true">
-                <div className={styles.analyzingBar} />
-              </div>
-            )}
             {!isEditing && classificationError && selectedFile && !isClassifying && (
               <div className={styles.detectionActions}>
                 <button
                   type="button"
                   className={styles.inlineLink}
-                  onClick={() => void runClassification(selectedFile)}
+                  onClick={() =>
+                    void runClassification(selectedFile, { skipImageFade: true })
+                  }
                 >
                   Retry classification
                 </button>

@@ -24,36 +24,58 @@
   }
 }
 
-@keyframes scanSweep {
-  0% {
-    transform: translateY(-100%);
-    opacity: 0.4;
-  }
-  20% {
-    opacity: 1;
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(250%);
-    opacity: 0.4;
-  }
-}
-
-@keyframes analyzingSweep {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(300%);
-  }
-}
-
-@keyframes fadeSlideIn {
+@keyframes imageFadeIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes aiAuraDrift {
+  0% {
+    transform: scale(0.98) rotate(0deg);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.04) rotate(180deg);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(0.98) rotate(360deg);
+    opacity: 0.72;
+  }
+}
+
+@keyframes aiWaveFlow {
+  0% {
+    background-position: 0% 50%;
+    opacity: 0.65;
+  }
+  50% {
+    background-position: 100% 50%;
+    opacity: 0.95;
+  }
+  100% {
+    background-position: 0% 50%;
+    opacity: 0.65;
+  }
+}
+
+@keyframes categoryShimmer {
+  0% {
+    background-position: 180% 0;
+  }
+  100% {
+    background-position: -80% 0;
+  }
+}
+
+@keyframes fadeUpIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -244,6 +266,13 @@
   width: 128px;
   height: 128px;
   flex-shrink: 0;
+}
+
+.previewMediaClip {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   background-color: var(--color-bg-placeholder);
 }
@@ -253,29 +282,69 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  animation: imageFadeIn 200ms ease-out both;
 }
 
-.scanOverlay {
+.aiAura {
+  position: absolute;
+  inset: -6px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.aiAura::before {
+  content: "";
   position: absolute;
   inset: 0;
-  background-color: rgba(62, 50, 38, 0.08);
-  pointer-events: none;
-  animation: modalFadeIn 200ms ease-out both;
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    rgba(96, 165, 250, 0.46) 0deg,
+    rgba(167, 139, 250, 0.44) 115deg,
+    rgba(147, 197, 253, 0.34) 225deg,
+    rgba(196, 181, 253, 0.42) 310deg,
+    rgba(96, 165, 250, 0.46) 360deg
+  );
+  filter: blur(11px);
+  animation: aiAuraDrift 4.8s ease-in-out infinite;
 }
 
-.scanBeam {
+.aiAuraVisible {
+  opacity: 1;
+}
+
+.aiAuraFading {
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.aiWaveOverlay {
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 40%;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
   background: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(231, 219, 195, 0.42) 82%,
-    rgba(62, 50, 38, 0.28) 100%
+    125deg,
+    rgba(96, 165, 250, 0.04) 0%,
+    rgba(147, 197, 253, 0.22) 30%,
+    rgba(196, 181, 253, 0.2) 55%,
+    rgba(96, 165, 250, 0.06) 100%
   );
-  border-bottom: 1.5px solid rgba(62, 50, 38, 0.55);
-  animation: scanSweep 1.7s ease-in-out infinite;
+  background-size: 220% 220%;
+  box-shadow: inset 0 0 0 1.5px rgba(147, 197, 253, 0.45);
+  transition: opacity 250ms ease-out;
+}
+
+.aiWaveOverlayVisible {
+  opacity: 1;
+  animation: aiWaveFlow 2.4s ease-in-out infinite;
+}
+
+.aiWaveOverlayFading {
+  opacity: 0;
+  transition: opacity 250ms ease-out;
 }
 
 .previewBody {
@@ -372,6 +441,54 @@
 .select {
   appearance: none;
   padding-right: 40px;
+  transition:
+    border-color 500ms ease-out,
+    box-shadow 550ms ease-out,
+    background-color 300ms ease-out,
+    color 180ms ease-out;
+}
+
+.selectAnalyzing {
+  border-color: rgba(147, 197, 253, 0.65);
+  background: linear-gradient(
+    110deg,
+    var(--color-bg-canvas) 15%,
+    rgba(147, 197, 253, 0.14) 38%,
+    rgba(196, 181, 253, 0.16) 52%,
+    var(--color-bg-canvas) 75%
+  );
+  background-size: 220% 100%;
+  color: var(--color-text-muted);
+  box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.14);
+  animation: categoryShimmer 1.6s ease-in-out infinite;
+}
+
+.selectRevealing {
+  border-color: rgba(96, 165, 250, 0.72);
+  box-shadow:
+    0 0 0 3px rgba(147, 197, 253, 0.28),
+    0 4px 14px rgba(96, 165, 250, 0.16);
+  transition:
+    border-color 220ms ease-out,
+    box-shadow 250ms ease-out;
+}
+
+.selectTextHidden {
+  color: transparent;
+}
+
+.selectValueReveal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 40px 0 var(--space-4);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-default);
+  pointer-events: none;
+  animation: fadeUpIn 250ms ease-out both;
 }
 
 .selectIcon {
@@ -393,16 +510,37 @@
   background-color: var(--color-bg-sidebar);
   border: var(--border-width-thin) solid transparent;
   transition:
-    border-color 220ms ease-out,
-    background-color 220ms ease-out;
+    border-color 500ms ease-out,
+    box-shadow 550ms ease-out,
+    background-color 300ms ease-out;
 }
 
 .detectionPanelAnalyzing {
-  border-color: var(--color-border-card);
+  border-color: rgba(147, 197, 253, 0.55);
+  background: linear-gradient(
+    115deg,
+    var(--color-bg-sidebar) 20%,
+    rgba(147, 197, 253, 0.11) 45%,
+    rgba(196, 181, 253, 0.12) 58%,
+    var(--color-bg-sidebar) 82%
+  );
+  background-size: 220% 100%;
+  animation: categoryShimmer 1.8s ease-in-out infinite;
+}
+
+.detectionPanelRevealing {
+  border-color: rgba(96, 165, 250, 0.65);
+  box-shadow:
+    0 0 0 3px rgba(147, 197, 253, 0.22),
+    0 4px 14px rgba(96, 165, 250, 0.12);
+  transition:
+    border-color 220ms ease-out,
+    box-shadow 250ms ease-out;
 }
 
 .detectionPanelSuccess {
   border-color: var(--color-border-card);
+  box-shadow: 0 0 0 0 rgba(147, 197, 253, 0);
 }
 
 .detectionPanelError {
@@ -416,13 +554,23 @@
 }
 
 .resultReveal {
-  animation: fadeSlideIn 280ms ease-out both;
+  animation: fadeUpIn 250ms ease-out both;
 }
 
 .spinner {
   animation: spin 900ms linear infinite;
-  color: var(--color-brand-olive-grey);
+  color: #5b8def;
   flex-shrink: 0;
+}
+
+.successIcon {
+  color: #4f7de8;
+  flex-shrink: 0;
+  transition: color 500ms ease-out;
+}
+
+.successIconSettled {
+  color: var(--color-brand-olive-grey);
 }
 
 .errorIcon {
@@ -432,25 +580,6 @@
 
 .detectionTitleError {
   color: var(--color-text-danger);
-}
-
-.analyzingBarTrack {
-  position: relative;
-  width: 100%;
-  height: 2px;
-  margin-top: var(--space-1);
-  background-color: var(--color-border-divider);
-  overflow: hidden;
-}
-
-.analyzingBar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 35%;
-  height: 100%;
-  background-color: var(--color-brand-olive-grey);
-  animation: analyzingSweep 1.4s ease-in-out infinite;
 }
 
 .detectionHeader {
@@ -626,25 +755,25 @@
 @media (prefers-reduced-motion: reduce) {
   .backdrop,
   .dialog,
-  .scanOverlay,
-  .scanBeam,
+  .previewImage,
+  .aiAura::before,
+  .aiWaveOverlayVisible,
+  .selectAnalyzing,
+  .selectValueReveal,
+  .detectionPanelAnalyzing,
   .spinner,
-  .analyzingBar,
   .resultReveal {
     animation: none;
   }
 
   .previewCollapse,
-  .detectionPanel {
+  .aiAura,
+  .aiAuraFading,
+  .aiWaveOverlay,
+  .aiWaveOverlayFading,
+  .select,
+  .detectionPanel,
+  .successIcon {
     transition: none;
-  }
-
-  .scanBeam {
-    display: none;
-  }
-
-  .analyzingBar {
-    width: 100%;
-    opacity: 0.45;
   }
 }
