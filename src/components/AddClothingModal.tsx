@@ -450,6 +450,7 @@ function AddClothingDialogContent({
     setPreviewFailed(false);
     setFileName(null);
     setFileSizeLabel(null);
+    setIsDragging(false);
     setClassification(null);
     setClassificationError(null);
     setIsClassifying(false);
@@ -467,7 +468,8 @@ function AddClothingDialogContent({
     onClose();
   };
 
-  const isDropzoneDisabled = Boolean(previewUrl) || isSubmitting;
+  const hasSelectedImage = Boolean(previewUrl);
+  const isDropzoneHidden = hasSelectedImage || isSubmitting;
 
   const canSubmit = isEditing
     ? garmentName.trim().length > 0 && category !== "" && !isSubmitting
@@ -599,186 +601,195 @@ function AddClothingDialogContent({
           onChange={handleFileInputChange}
         />
 
-        <div
-          className={`${styles.dropzone} ${
-            isDragging && !isDropzoneDisabled ? styles.dropzoneActive : ""
-          } ${isDropzoneDisabled ? styles.dropzoneDisabled : ""}`}
-          role="button"
-          tabIndex={isDropzoneDisabled ? -1 : 0}
-          aria-disabled={isDropzoneDisabled}
-          aria-label="Upload garment photo"
-          onClick={() => {
-            if (!isDropzoneDisabled) {
-              fileInputRef.current?.click();
-            }
-          }}
-          onKeyDown={(event) => {
-            if (isDropzoneDisabled) return;
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              fileInputRef.current?.click();
-            }
-          }}
-          onDragOver={(event) => {
-            if (isDropzoneDisabled) return;
-            event.preventDefault();
-            if (!isDragging) {
-              uploadIconRef.current?.play();
-            }
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={(event) => {
-            if (isDropzoneDisabled) {
-              event.preventDefault();
-              return;
-            }
-            handleDrop(event);
-          }}
-        >
-          <JiggiconUpload
-            ref={uploadIconRef}
-            size={20}
-            variant="outline"
-            animate="hover"
-            sound={false}
-            className={styles.uploadIcon}
-          />
-          <p className={styles.dropzoneTitle}>
-            {isDropzoneDisabled
-              ? "Single garment selected"
-              : "Drag & drop a garment photo"}
-          </p>
-          <p className={styles.dropzoneHint}>
-            {isDropzoneDisabled
-              ? "Use Replace image or Remove below to change this photo"
-              : "or browse files \u00a0·\u00a0 JPG, PNG, WebP, or HEIC, up to 10 MB"}
-          </p>
-          <Button
-            variant="secondary"
-            className={styles.browseButton}
-            disabled={isDropzoneDisabled}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (!isDropzoneDisabled) {
-                fileInputRef.current?.click();
-              }
-            }}
+        <div className={styles.mediaSlotSection}>
+          <div
+            className={`${styles.mediaCollapse} ${
+              hasSelectedImage ? styles.mediaCollapseOpen : ""
+            }`}
+            aria-hidden={!hasSelectedImage}
           >
-            Browse files
-          </Button>
-        </div>
-
-        {errorMessage && (
-          <p className={styles.errorText} role="alert">
-            {errorMessage}
-          </p>
-        )}
-
-        <div
-          className={`${styles.previewCollapse} ${
-            previewUrl ? styles.previewCollapseOpen : ""
-          }`}
-          aria-hidden={!previewUrl}
-        >
-          <div className={styles.previewCollapseInner}>
-            {previewUrl && (
-              <div className={styles.previewCard}>
-                <div className={styles.previewMediaWrapper}>
-                  <div
-                    className={`${styles.aiAura} ${
-                      isGlowVisible
-                        ? styles.aiAuraVisible
-                        : isGlowFading
-                          ? styles.aiAuraFading
-                          : ""
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <div className={styles.previewMediaClip}>
-                    {previewFailed ? (
-                      <div key={previewUrl} className={styles.heicFallback}>
-                        <span>HEIC Preview N/A</span>
-                      </div>
-                    ) : (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        key={previewUrl}
-                        src={previewUrl}
-                        alt={fileName ?? "Selected garment preview"}
-                        className={styles.previewImage}
-                        onError={() => setPreviewFailed(true)}
-                      />
-                    )}
+            <div className={styles.mediaCollapseInner}>
+              {previewUrl && (
+                <div className={styles.previewCard}>
+                  <div className={styles.previewMediaWrapper}>
                     <div
-                      className={`${styles.aiWaveOverlay} ${
+                      className={`${styles.aiAura} ${
                         isGlowVisible
-                          ? styles.aiWaveOverlayVisible
+                          ? styles.aiAuraVisible
                           : isGlowFading
-                            ? styles.aiWaveOverlayFading
+                            ? styles.aiAuraFading
                             : ""
                       }`}
                       aria-hidden="true"
                     />
+                    <div className={styles.previewMediaClip}>
+                      {previewFailed ? (
+                        <div key={previewUrl} className={styles.heicFallback}>
+                          <span>HEIC Preview N/A</span>
+                        </div>
+                      ) : (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          key={previewUrl}
+                          src={previewUrl}
+                          alt={fileName ?? "Selected garment preview"}
+                          className={styles.previewImage}
+                          onError={() => setPreviewFailed(true)}
+                        />
+                      )}
+                      <div
+                        className={`${styles.aiWaveOverlay} ${
+                          isGlowVisible
+                            ? styles.aiWaveOverlayVisible
+                            : isGlowFading
+                              ? styles.aiWaveOverlayFading
+                              : ""
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </div>
                   </div>
-                </div>
-                <div className={styles.previewBody}>
-                  <p className={styles.previewFilename}>{fileName}</p>
-                  <p className={styles.previewMeta}>
-                    {fileSizeLabel} &nbsp;·&nbsp;{" "}
-                    {isClassifying
-                      ? "Analyzing garment..."
-                      : classificationError
-                        ? "Classification failed"
-                        : "Ready"}
-                  </p>
+                  <div className={styles.previewBody}>
+                    <p className={styles.previewFilename}>{fileName}</p>
+                    <p className={styles.previewMeta}>
+                      {fileSizeLabel} &nbsp;·&nbsp;{" "}
+                      {isClassifying
+                        ? "Analyzing garment..."
+                        : classificationError
+                          ? "Classification failed"
+                          : "Ready"}
+                    </p>
 
-                  <div className={styles.previewLinksDesktop}>
-                    <button
-                      type="button"
-                      className={styles.inlineLink}
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={isSubmitting}
-                    >
-                      Replace image
-                    </button>
-                    {!isEditing && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <button
-                          type="button"
-                          className={styles.inlineLink}
+                    <div className={styles.previewLinksDesktop}>
+                      <button
+                        type="button"
+                        className={styles.inlineLink}
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isSubmitting}
+                      >
+                        Replace image
+                      </button>
+                      {!isEditing && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <button
+                            type="button"
+                            className={styles.inlineLink}
+                            onClick={handleRemoveImage}
+                            disabled={isSubmitting}
+                          >
+                            Remove
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    <div className={styles.previewActionsMobile}>
+                      <Button
+                        variant="secondary"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isSubmitting}
+                      >
+                        Replace image
+                      </Button>
+                      {!isEditing && (
+                        <Button
+                          variant="secondary"
                           onClick={handleRemoveImage}
                           disabled={isSubmitting}
                         >
                           Remove
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  <div className={styles.previewActionsMobile}>
-                    <Button
-                      variant="secondary"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={isSubmitting}
-                    >
-                      Replace image
-                    </Button>
-                    {!isEditing && (
-                      <Button
-                        variant="secondary"
-                        onClick={handleRemoveImage}
-                        disabled={isSubmitting}
-                      >
-                        Remove
-                      </Button>
-                    )}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
+
+          <div
+            className={`${styles.mediaCollapse} ${
+              !hasSelectedImage ? styles.mediaCollapseOpen : ""
+            }`}
+            aria-hidden={hasSelectedImage}
+          >
+            <div className={styles.mediaCollapseInner}>
+              <div
+                className={`${styles.dropzone} ${
+                  isDragging && !isDropzoneHidden ? styles.dropzoneActive : ""
+                }`}
+                role="button"
+                tabIndex={isDropzoneHidden ? -1 : 0}
+                aria-disabled={isDropzoneHidden}
+                aria-label="Upload garment photo"
+                onClick={() => {
+                  if (!isDropzoneHidden) {
+                    fileInputRef.current?.click();
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (isDropzoneHidden) return;
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                onDragOver={(event) => {
+                  if (isDropzoneHidden) return;
+                  event.preventDefault();
+                  if (!isDragging) {
+                    uploadIconRef.current?.play();
+                  }
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(event) => {
+                  if (isDropzoneHidden) {
+                    event.preventDefault();
+                    return;
+                  }
+                  handleDrop(event);
+                }}
+              >
+                <JiggiconUpload
+                  ref={uploadIconRef}
+                  size={20}
+                  variant="outline"
+                  animate="hover"
+                  sound={false}
+                  className={styles.uploadIcon}
+                />
+                <p className={styles.dropzoneTitle}>
+                  Drag &amp; drop a garment photo
+                </p>
+                <p className={styles.dropzoneHint}>
+                  or browse files &nbsp;·&nbsp; JPG, PNG, WebP, or HEIC, up to 10
+                  MB
+                </p>
+                <Button
+                  variant="secondary"
+                  className={styles.browseButton}
+                  disabled={isDropzoneHidden}
+                  tabIndex={isDropzoneHidden ? -1 : undefined}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (!isDropzoneHidden) {
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                >
+                  Browse files
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {errorMessage && (
+            <p className={styles.errorText} role="alert">
+              {errorMessage}
+            </p>
+          )}
         </div>
 
         <div className={styles.formGrid}>

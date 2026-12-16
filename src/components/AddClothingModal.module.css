@@ -194,11 +194,30 @@
   outline-offset: 2px;
 }
 
-.dropzoneDisabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+.mediaSlotSection {
+  display: flex;
+  flex-direction: column;
+}
+
+.mediaCollapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
   pointer-events: none;
-  background-color: var(--color-bg-sidebar);
+  transition:
+    grid-template-rows 280ms ease-out,
+    opacity 220ms ease-out;
+}
+
+.mediaCollapseOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mediaCollapseInner {
+  overflow: hidden;
+  min-height: 0;
 }
 
 .uploadIcon {
@@ -224,40 +243,18 @@
 }
 
 .errorText {
+  margin-top: var(--space-3);
   color: var(--color-text-danger);
   font-size: var(--text-sm);
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-default);
 }
 
-.previewCollapse {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  margin-top: calc(var(--space-6) * -1);
-  pointer-events: none;
-  transition:
-    grid-template-rows 280ms ease-out,
-    opacity 220ms ease-out,
-    margin-top 280ms ease-out;
-}
-
-.previewCollapseOpen {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  margin-top: 0;
-  pointer-events: auto;
-}
-
-.previewCollapseInner {
-  overflow: hidden;
-  min-height: 0;
-}
-
 .previewCard {
   display: flex;
   align-items: center;
   gap: var(--space-6);
+  padding: 6px;
   background-color: var(--color-bg-canvas);
 }
 
@@ -696,14 +693,6 @@
     margin-top: var(--space-2);
   }
 
-  .previewCollapse {
-    margin-top: calc(var(--space-5) * -1);
-  }
-
-  .previewCollapseOpen {
-    margin-top: 0;
-  }
-
   .previewCard {
     flex-direction: column;
     align-items: stretch;
@@ -766,7 +755,7 @@
     animation: none;
   }
 
-  .previewCollapse,
+  .mediaCollapse,
   .aiAura,
   .aiAuraFading,
   .aiWaveOverlay,
