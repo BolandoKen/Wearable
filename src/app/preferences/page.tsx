@@ -29,8 +29,29 @@ export default function PreferencesPage() {
 
   const [isResetting, setIsResetting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [detailOutfitId, setDetailOutfitId] = useState<string | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showNotice = (message: string) => {
+    setStatusNotice(message);
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => {
+      setStatusNotice(null);
+      noticeTimerRef.current = null;
+    }, 4000);
+  };
 
   const handleToggleSave = async (outfitId: string) => {
     setActionError(null);
@@ -45,6 +66,11 @@ export default function PreferencesPage() {
     setActionError(null);
     try {
       await setOutfitFeedback(outfitId, next);
+      if (next === null) {
+        showNotice("Feedback removed.");
+      } else {
+        showNotice("Preference updated.");
+      }
     } catch (error) {
       setActionError(
         getErrorMessage(error, "Unable to update outfit feedback.")
@@ -58,6 +84,7 @@ export default function PreferencesPage() {
     try {
       await resetFeedbackHistory();
       setIsResetModalOpen(false);
+      showNotice("Learned preferences cleared. Baseline recommendations restored.");
     } catch (error) {
       setActionError(
         getErrorMessage(error, "Unable to reset feedback history.")
@@ -91,6 +118,12 @@ export default function PreferencesPage() {
           </p>
         </div>
       </header>
+
+      {statusNotice && (
+        <div className={styles.emptyLiked} role="status" aria-live="polite">
+          <p className={styles.emptySubtitle}>{statusNotice}</p>
+        </div>
+      )}
 
       {actionError && (
         <div className={styles.emptyLiked} role="alert">

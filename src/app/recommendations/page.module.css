@@ -102,6 +102,19 @@
   text-decoration: underline;
 }
 
+.noticeBar {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-thin) solid var(--color-border-card);
+  background-color: var(--color-bg-sidebar);
+}
+
+.noticeText {
+  color: var(--color-text-emphasis);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-default);
+}
+
 .footerNote {
   color: var(--color-text-subtle);
   font-size: var(--text-sm);

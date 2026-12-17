@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Flash, type JiggiconHandle } from "jiggicons-react";
 import { Button } from "@/components/Button";
 import {
@@ -43,7 +43,28 @@ export default function OverviewPage() {
 
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
+  const noticeTimeoutRef = useRef<number | null>(null);
   const generateFlashRef = useRef<JiggiconHandle>(null);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimeoutRef.current !== null) {
+        window.clearTimeout(noticeTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const showNotice = (message: string) => {
+    setFeedbackNotice(message);
+    if (noticeTimeoutRef.current !== null) {
+      window.clearTimeout(noticeTimeoutRef.current);
+    }
+    noticeTimeoutRef.current = window.setTimeout(() => {
+      setFeedbackNotice(null);
+      noticeTimeoutRef.current = null;
+    }, 4000);
+  };
 
   const featuredOutfit = recommendations.featured;
   const isFeaturedSaved = featuredOutfit
@@ -53,10 +74,14 @@ export default function OverviewPage() {
     ? (outfitFeedback[featuredOutfit.id] ?? null)
     : null;
 
-  const handleGenerateOutfit = async () => {
+  const handleGenerateOutfit = async (navigateToRecommendations = false) => {
+    if (isGeneratingRecommendations) return;
     setActionError(null);
     try {
       await generateOutfits();
+      if (navigateToRecommendations) {
+        router.push("/recommendations");
+      }
     } catch (error) {
       setActionError(
         getErrorMessage(error, "Unable to generate outfit recommendations.")
@@ -80,6 +105,17 @@ export default function OverviewPage() {
     setActionError(null);
     try {
       await setOutfitFeedback(outfitId, next);
+      if (next === "like") {
+        showNotice(
+          "Liked. Click Generate Outfits when you’re ready for new combinations."
+        );
+      } else if (next === "dislike") {
+        showNotice(
+          "Disliked. Click Generate Outfits when you’re ready for new combinations."
+        );
+      } else {
+        showNotice("Feedback removed.");
+      }
     } catch (error) {
       setActionError(
         getErrorMessage(error, "Unable to update outfit feedback.")
@@ -110,7 +146,7 @@ export default function OverviewPage() {
             disabled={isGeneratingRecommendations}
             onClick={() => {
               generateFlashRef.current?.play();
-              router.push("/recommendations");
+              void handleGenerateOutfit(true);
             }}
           >
             <Flash
@@ -120,10 +156,18 @@ export default function OverviewPage() {
               animate="hover"
               sound={false}
             />
-            <span>Generate Outfit</span>
+            <span>
+              {isGeneratingRecommendations ? "Generating…" : "Generate Outfits"}
+            </span>
           </Button>
         </div>
       </header>
+
+      {feedbackNotice && (
+        <div className={styles.noticeBar} role="status" aria-live="polite">
+          <p className={styles.noticeText}>{feedbackNotice}</p>
+        </div>
+      )}
 
       {actionError && (
         <div className={styles.statusBox} role="alert">
@@ -194,7 +238,8 @@ export default function OverviewPage() {
             ) : (
               <Button
                 variant="primary"
-                onClick={() => void handleGenerateOutfit()}
+                disabled={isGeneratingRecommendations}
+                onClick={() => void handleGenerateOutfit(false)}
               >
                 <Flash
                   size={16}
@@ -202,7 +247,11 @@ export default function OverviewPage() {
                   animate="hover"
                   sound={false}
                 />
-                <span>Generate Outfit</span>
+                <span>
+                  {isGeneratingRecommendations
+                    ? "Generating…"
+                    : "Generate Outfits"}
+                </span>
               </Button>
             )}
           </div>

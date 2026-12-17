@@ -23,12 +23,17 @@ from backend.app.schemas.recommendation import (
 from backend.app.services.ml_recommender import (
     OutfitRecommendationService,
     RecommendationModelInitError,
+    ScoredCandidate,
     get_outfit_recommendation_service,
 )
 from backend.app.services.preference_memory import (
     compute_outfit_embedding,
     compute_personalized_score,
     score_preference_alignment,
+)
+from backend.app.services.recommendation_reranker import (
+    RankedCandidate,
+    select_diverse_recommendations,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["recommendations"])
@@ -40,6 +45,7 @@ def _serialize_outfit(
     rank: int | None = None,
     preference_score: float = 0.0,
     personalized_score: float | None = None,
+    is_strongest_match: bool = False,
 ) -> OutfitRecommendationResponse:
     items = serialize_outfit_items(outfit)
     base_score = outfit.combined_score
@@ -63,6 +69,7 @@ def _serialize_outfit(
         base_score=base_score,
         preference_score=preference_score,
         personalized_score=effective_personalized,
+        is_strongest_match=is_strongest_match,
         items=items,
         created_at=outfit.created_at,
         updated_at=outfit.updated_at,
@@ -180,7 +187,7 @@ async def generate_recommendations(
             detail=str(exc),
         ) from exc
 
-    scored_rows = []
+    scored_rows: list[RankedCandidate] = []
     for (top, bottom, shoe), score in zip(candidate_triplets, scores):
         combo_key = build_combination_key(
             [top.garment.id, bottom.garment.id, shoe.garment.id]
@@ -191,44 +198,57 @@ async def generate_recommendations(
         pref_score = score_preference_alignment(outfit_emb, profile)
         pers_score = compute_personalized_score(score.combined_score, pref_score)
         scored_rows.append(
-            (
-                (top.garment, bottom.garment, shoe.garment),
-                score,
-                pref_score,
-                pers_score,
-                combo_key,
+            RankedCandidate(
+                garments=(top.garment, bottom.garment, shoe.garment),
+                score=score,
+                preference_score=pref_score,
+                personalized_score=pers_score,
+                combination_key=combo_key,
             )
         )
 
     scored_rows.sort(
         key=lambda row: (
-            -row[3],
-            -row[1].combined_score,
-            -row[1].compatibility_score,
-            -row[1].ranking_score,
-            row[4],
+            -row.personalized_score,
+            -row.score.combined_score,
+            -row.score.compatibility_score,
+            -row.score.ranking_score,
+            row.combination_key,
         )
     )
 
-    top_rows = scored_rows[:top_k]
+    seen_keys = set(payload.seen_combination_keys) if payload is not None else set()
+    recent_keys = (
+        set(payload.recent_combination_keys) if payload is not None else set()
+    )
+    diversify = payload.diversify if payload is not None else True
+
+    reranked = select_diverse_recommendations(
+        scored_rows,
+        top_k=top_k,
+        seen_keys=seen_keys,
+        recent_keys=recent_keys,
+        diversify=diversify,
+    )
+
+    top_ranked_key = scored_rows[0].combination_key if scored_rows else None
     serialized: list[OutfitRecommendationResponse] = []
-    for rank_idx, (garments, score, pref_score, pers_score, _combo_key) in enumerate(
-        top_rows, start=1
-    ):
-        top_g, bottom_g, shoe_g = garments
+    for rank_idx, candidate in enumerate(reranked.selected, start=1):
+        top_g, bottom_g, shoe_g = candidate.garments
         outfit = repo.upsert_scored_outfit(
-            garments=garments,
-            compatibility_score=score.compatibility_score,
-            ranking_score=score.ranking_score,
-            combined_score=score.combined_score,
+            garments=candidate.garments,
+            compatibility_score=candidate.score.compatibility_score,
+            ranking_score=candidate.score.ranking_score,
+            combined_score=candidate.score.combined_score,
             title=f"{top_g.name} · {bottom_g.name} · {shoe_g.name}",
         )
         serialized.append(
             _serialize_outfit(
                 outfit,
                 rank=rank_idx,
-                preference_score=pref_score,
-                personalized_score=pers_score,
+                preference_score=candidate.preference_score,
+                personalized_score=candidate.personalized_score,
+                is_strongest_match=(candidate.combination_key == top_ranked_key),
             )
         )
 
@@ -239,6 +259,7 @@ async def generate_recommendations(
         total_candidates=total_candidates,
         evaluated_candidates=len(candidate_triplets),
         excluded_feedback_count=excluded_count,
+        exploration_cycled=reranked.exploration_cycled,
         truncated=truncated,
         missing_categories=[],
         skipped_garment_ids=pool.skipped_garment_ids,
@@ -306,8 +327,42 @@ def list_recommendations(
         )
     )
 
-    selected = ranked_items[:top_k]
+    ranked_by_key: dict[str, tuple[Outfit, float, float]] = {}
+    rerank_candidates: list[RankedCandidate] = []
+    for outfit, pref_score, effective_pers in ranked_items:
+        ranked_by_key[outfit.combination_key] = (outfit, pref_score, effective_pers)
+        garment_id_tuple = tuple(
+            item.garment_id or item.id for item in outfit.items
+        )
+        if len(garment_id_tuple) == 3:
+            rerank_candidates.append(
+                RankedCandidate(
+                    garments=(),
+                    score=ScoredCandidate(
+                        compatibility_score=outfit.compatibility_score or 0.0,
+                        ranking_score=outfit.ranking_score or 0.0,
+                        combined_score=outfit.combined_score or 0.0,
+                    ),
+                    preference_score=pref_score,
+                    personalized_score=effective_pers,
+                    combination_key=outfit.combination_key,
+                    garment_ids_override=garment_id_tuple,
+                )
+            )
 
+    if len(rerank_candidates) == len(ranked_items) and rerank_candidates:
+        reranked = select_diverse_recommendations(
+            rerank_candidates,
+            top_k=top_k,
+            seen_keys=None,
+            recent_keys=None,
+            diversify=True,
+        )
+        selected = [ranked_by_key[c.combination_key] for c in reranked.selected]
+    else:
+        selected = ranked_items[:top_k]
+
+    top_ranked_key = ranked_items[0][0].combination_key if ranked_items else None
     return RecommendationsListResponse(
         items=[
             _serialize_outfit(
@@ -315,6 +370,7 @@ def list_recommendations(
                 rank=idx,
                 preference_score=pref_score,
                 personalized_score=pers_score,
+                is_strongest_match=(outfit.combination_key == top_ranked_key),
             )
             for idx, (outfit, pref_score, pers_score) in enumerate(
                 selected, start=1

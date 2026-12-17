@@ -30,6 +30,7 @@ class OutfitRecommendationResponse(BaseModel):
     base_score: float | None = None
     preference_score: float = 0.0
     personalized_score: float | None = None
+    is_strongest_match: bool = False
     items: list[OutfitGarmentItemResponse]
     created_at: datetime
     updated_at: datetime
@@ -39,6 +40,9 @@ class GenerateRecommendationsRequest(BaseModel):
     """Request body for generating and ranking wardrobe outfit combinations."""
 
     top_k: int = Field(default=10, ge=1, le=50)
+    seen_combination_keys: list[str] = Field(default_factory=list)
+    recent_combination_keys: list[str] = Field(default_factory=list)
+    diversify: bool = True
 
 
 class RecommendationsListResponse(BaseModel):
@@ -48,6 +52,7 @@ class RecommendationsListResponse(BaseModel):
     total_candidates: int
     evaluated_candidates: int
     excluded_feedback_count: int = 0
+    exploration_cycled: bool = False
     truncated: bool = False
     missing_categories: list[str]
     skipped_garment_ids: list[str]

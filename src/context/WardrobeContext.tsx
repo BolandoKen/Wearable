@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   type ReactNode,
 } from "react";
 import { getErrorMessage, isAbortError } from "@/services/apiClient";
@@ -68,6 +69,7 @@ function createEmptyRecommendations(): RecommendationResult {
     totalCandidates: 0,
     evaluatedCandidates: 0,
     excludedFeedbackCount: 0,
+    explorationCycled: false,
     truncated: false,
     generatedAt: null,
   };
@@ -354,6 +356,20 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     preferencesError: null,
   });
 
+  // Session-only exploration history tracking only outfits actually displayed to the user.
+  const seenCombinationKeysRef = useRef<string[]>([]);
+  // Concurrency & stale-response guards for recommendation fetches and generation clicks.
+  const recommendationsSeqRef = useRef(0);
+  const refreshRecommendationsAbortRef = useRef<AbortController | null>(null);
+  const generateInFlightRef = useRef<Promise<RecommendationResult> | null>(null);
+  const generateInFlightTokenRef = useRef<object | null>(null);
+  const currentRecommendationsRef = useRef<RecommendationResult>(
+    state.recommendations
+  );
+  useEffect(() => {
+    currentRecommendationsRef.current = state.recommendations;
+  }, [state.recommendations]);
+
   const refreshWardrobe = useCallback(async (signal?: AbortSignal) => {
     dispatch({ type: "WARDROBE_LOAD_START" });
     try {
@@ -380,12 +396,27 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshRecommendations = useCallback(async (signal?: AbortSignal) => {
+    const seq = ++recommendationsSeqRef.current;
+    refreshRecommendationsAbortRef.current?.abort();
+    const localController = new AbortController();
+    refreshRecommendationsAbortRef.current = localController;
+
+    const onCallerAbort = () => localController.abort();
+    if (signal) {
+      if (signal.aborted) {
+        localController.abort();
+      } else {
+        signal.addEventListener("abort", onCallerAbort, { once: true });
+      }
+    }
+
     dispatch({ type: "RECOMMENDATIONS_LOAD_START" });
     try {
-      const result = await getRecommendations(10, signal);
+      const result = await getRecommendations(10, localController.signal);
+      if (seq !== recommendationsSeqRef.current) return;
       dispatch({ type: "RECOMMENDATIONS_LOAD_SUCCESS", payload: result });
     } catch (error) {
-      if (isAbortError(error)) return;
+      if (isAbortError(error) || seq !== recommendationsSeqRef.current) return;
       dispatch({
         type: "RECOMMENDATIONS_LOAD_ERROR",
         payload: {
@@ -395,27 +426,96 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
           ),
         },
       });
+    } finally {
+      if (signal) {
+        signal.removeEventListener("abort", onCallerAbort);
+      }
+      if (refreshRecommendationsAbortRef.current === localController) {
+        refreshRecommendationsAbortRef.current = null;
+      }
     }
   }, []);
 
-  const generateOutfits = useCallback(async (): Promise<RecommendationResult> => {
-    dispatch({ type: "RECOMMENDATIONS_GENERATE_START" });
-    try {
-      const result = await generateRecommendations(10);
-      dispatch({ type: "RECOMMENDATIONS_LOAD_SUCCESS", payload: result });
-      return result;
-    } catch (error) {
-      dispatch({
-        type: "RECOMMENDATIONS_LOAD_ERROR",
-        payload: {
-          message: getErrorMessage(
-            error,
-            "Unable to generate outfit recommendations right now."
-          ),
-        },
-      });
-      throw error;
+  const generateOutfits = useCallback((): Promise<RecommendationResult> => {
+    if (generateInFlightRef.current) {
+      return generateInFlightRef.current;
     }
+
+    const seq = ++recommendationsSeqRef.current;
+    const token = {};
+    generateInFlightTokenRef.current = token;
+    refreshRecommendationsAbortRef.current?.abort();
+    dispatch({ type: "RECOMMENDATIONS_GENERATE_START" });
+
+    const run = (async () => {
+      try {
+        const snapshot = currentRecommendationsRef.current;
+        const currentlyDisplayed = [
+          snapshot.featured,
+          ...snapshot.alternatives.slice(0, 3),
+        ].filter((item): item is Outfit => item !== null);
+        const recentKeys = currentlyDisplayed
+          .map((item) => item.combinationKey)
+          .filter((key): key is string => Boolean(key));
+
+        const requestSeenSet = new Set([
+          ...seenCombinationKeysRef.current,
+          ...recentKeys,
+        ]);
+
+        const result = await generateRecommendations({
+          topK: 4,
+          seenCombinationKeys: Array.from(requestSeenSet),
+          recentCombinationKeys: recentKeys,
+          diversify: true,
+        });
+
+        if (seq !== recommendationsSeqRef.current) {
+          return result;
+        }
+
+        const nextDisplayedKeys = [
+          result.featured,
+          ...result.alternatives.slice(0, 3),
+        ]
+          .filter((item): item is Outfit => item !== null)
+          .map((item) => item.combinationKey)
+          .filter((key): key is string => Boolean(key));
+
+        if (result.explorationCycled) {
+          seenCombinationKeysRef.current = nextDisplayedKeys;
+        } else {
+          for (const key of nextDisplayedKeys) {
+            requestSeenSet.add(key);
+          }
+          seenCombinationKeysRef.current = Array.from(requestSeenSet);
+        }
+
+        dispatch({ type: "RECOMMENDATIONS_LOAD_SUCCESS", payload: result });
+        return result;
+      } catch (error) {
+        if (seq === recommendationsSeqRef.current) {
+          dispatch({
+            type: "RECOMMENDATIONS_LOAD_ERROR",
+            payload: {
+              message: getErrorMessage(
+                error,
+                "Unable to generate outfit recommendations right now."
+              ),
+            },
+          });
+        }
+        throw error;
+      } finally {
+        if (generateInFlightTokenRef.current === token) {
+          generateInFlightRef.current = null;
+          generateInFlightTokenRef.current = null;
+        }
+      }
+    })();
+
+    generateInFlightRef.current = run;
+    return run;
   }, []);
 
   const refreshSavedOutfits = useCallback(async (signal?: AbortSignal) => {
@@ -522,6 +622,10 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
 
   const updateGarment = useCallback(
     async (input: UpdateGarmentInput): Promise<Garment> => {
+      const existing = state.garments.find((g) => g.id === input.id);
+      const categoryChanged =
+        existing !== undefined && existing.category !== input.category;
+
       let updated = await updateGarmentMetadata(input.id, {
         name: input.name.trim(),
         display_category: input.category,
@@ -533,6 +637,12 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         updated = await replaceGarmentImage(input.id, input.imageFile);
       }
 
+      if (input.imageFile || categoryChanged) {
+        seenCombinationKeysRef.current = seenCombinationKeysRef.current.filter(
+          (key) => !key.split("|").includes(input.id)
+        );
+      }
+
       await Promise.all([
         refreshWardrobe(),
         refreshRecommendations(),
@@ -542,6 +652,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       return updated;
     },
     [
+      state.garments,
       refreshWardrobe,
       refreshRecommendations,
       refreshSavedOutfits,
@@ -552,6 +663,9 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const removeGarment = useCallback(
     async (id: string): Promise<void> => {
       await deleteGarment(id);
+      seenCombinationKeysRef.current = seenCombinationKeysRef.current.filter(
+        (key) => !key.split("|").includes(id)
+      );
       await Promise.all([
         refreshWardrobe(),
         refreshRecommendations(),
@@ -603,19 +717,31 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   );
 
   const resetFeedbackHistory = useCallback(async (): Promise<void> => {
+    const seq = ++recommendationsSeqRef.current;
+    generateInFlightRef.current = null;
+    generateInFlightTokenRef.current = null;
+    refreshRecommendationsAbortRef.current?.abort();
     await resetAllFeedback();
+    seenCombinationKeysRef.current = [];
     await refreshFeedback();
-    if (state.recommendations.featured !== null) {
-      await generateOutfits();
-    } else {
-      await refreshRecommendations();
+    if (seq !== recommendationsSeqRef.current) return;
+    dispatch({ type: "RECOMMENDATIONS_GENERATE_START" });
+    try {
+      const result = await generateRecommendations({
+        topK: 4,
+        seenCombinationKeys: [],
+        recentCombinationKeys: [],
+        diversify: true,
+      });
+      if (seq === recommendationsSeqRef.current) {
+        dispatch({ type: "RECOMMENDATIONS_LOAD_SUCCESS", payload: result });
+      }
+    } catch {
+      if (seq === recommendationsSeqRef.current) {
+        await refreshRecommendations();
+      }
     }
-  }, [
-    refreshFeedback,
-    state.recommendations.featured,
-    generateOutfits,
-    refreshRecommendations,
-  ]);
+  }, [refreshFeedback, refreshRecommendations]);
 
   const updatePreferences = useCallback(
     async (next: UserPreferences): Promise<UserPreferences> => {

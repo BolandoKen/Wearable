@@ -26,9 +26,7 @@ export function CompatibilityPanel({
         <p className={styles.score}>{percentage}%</p>
         <p className={styles.scoreLabel}>Match score</p>
         {showPersonalized && (
-          <p className={styles.personalizedMeta}>
-            Rank {personalizedScore.toFixed(3)}
-          </p>
+          <p className={styles.personalizedMeta}>Based on your preferences</p>
         )}
       </div>
       <div className={styles.explanationColumn}>

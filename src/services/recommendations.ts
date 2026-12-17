@@ -27,6 +27,7 @@ export interface OutfitRecommendationDTO {
   base_score?: number | null;
   preference_score?: number;
   personalized_score?: number | null;
+  is_strongest_match?: boolean;
   items: OutfitGarmentItemDTO[];
   created_at: string;
   updated_at: string;
@@ -37,6 +38,7 @@ export interface RecommendationsListResponseDTO {
   total_candidates: number;
   evaluated_candidates: number;
   excluded_feedback_count?: number;
+  exploration_cycled?: boolean;
   truncated: boolean;
   missing_categories: string[];
   skipped_garment_ids: string[];
@@ -50,6 +52,7 @@ export interface RecommendationResult {
   totalCandidates: number;
   evaluatedCandidates: number;
   excludedFeedbackCount: number;
+  explorationCycled: boolean;
   truncated: boolean;
   generatedAt: string | null;
 }
@@ -141,12 +144,16 @@ export function mapRecommendationDtoToOutfit(
   const baseScore = dto.base_score ?? dto.combined_score;
   const preferenceScore = dto.preference_score ?? 0;
   const personalizedScore = dto.personalized_score ?? baseScore;
+  const isStrongestMatch = dto.is_strongest_match ?? rankNumber === 1;
 
   return {
     id: dto.id,
+    combinationKey: dto.combination_key,
     editorialTag:
       rankNumber === 1
-        ? `${paddedRank}  /  YOUR STRONGEST MATCH`
+        ? isStrongestMatch
+          ? `${paddedRank}  /  YOUR STRONGEST MATCH`
+          : `${paddedRank}  /  PICKED FOR YOU`
         : `${paddedRank}  /  ALTERNATIVE EDIT`,
     detailEyebrow: `RECOMMENDED FOR YOU  /  ${paddedRank}`,
     title: dto.title,
@@ -182,6 +189,7 @@ function mapRecommendationsResponse(
     totalCandidates: dto.total_candidates,
     evaluatedCandidates: dto.evaluated_candidates,
     excludedFeedbackCount: dto.excluded_feedback_count ?? 0,
+    explorationCycled: dto.exploration_cycled ?? false,
     truncated: dto.truncated,
     generatedAt: dto.generated_at,
   };
@@ -201,15 +209,33 @@ export async function getRecommendations(
   return mapRecommendationsResponse(data);
 }
 
+export interface GenerateRecommendationsOptions {
+  topK?: number;
+  seenCombinationKeys?: string[];
+  recentCombinationKeys?: string[];
+  diversify?: boolean;
+}
+
 export async function generateRecommendations(
-  topK = 10,
+  options: GenerateRecommendationsOptions = {},
   signal?: AbortSignal
 ): Promise<RecommendationResult> {
+  const {
+    topK = 4,
+    seenCombinationKeys = [],
+    recentCombinationKeys = [],
+    diversify = true,
+  } = options;
   const data = await apiRequest<RecommendationsListResponseDTO>(
     "/api/v1/recommendations/generate",
     {
       method: "POST",
-      body: JSON.stringify({ top_k: topK }),
+      body: JSON.stringify({
+        top_k: topK,
+        seen_combination_keys: seenCombinationKeys,
+        recent_combination_keys: recentCombinationKeys,
+        diversify,
+      }),
       signal,
     }
   );

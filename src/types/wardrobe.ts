@@ -36,6 +36,7 @@ export interface Garment {
 
 export interface Outfit {
   id: string;
+  combinationKey?: string;
   editorialTag: string;
   detailEyebrow: string;
   title: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Flash, type JiggiconHandle } from "jiggicons-react";
 import { Button } from "@/components/Button";
 import {
@@ -33,11 +33,34 @@ export default function RecommendationsPage() {
   } = useWardrobe();
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
   const [detailOutfitId, setDetailOutfitId] = useState<string | null>(null);
   const generateFlashRef = useRef<JiggiconHandle>(null);
+  const noticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showNotice = (message: string) => {
+    setFeedbackNotice(message);
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => {
+      setFeedbackNotice(null);
+      noticeTimerRef.current = null;
+    }, 4000);
+  };
 
   const handleGenerate = async () => {
+    if (isGeneratingRecommendations) return;
     setActionError(null);
+    setFeedbackNotice(null);
     try {
       await generateOutfits();
     } catch (error) {
@@ -63,6 +86,13 @@ export default function RecommendationsPage() {
     setActionError(null);
     try {
       await setOutfitFeedback(outfitId, next);
+      if (next === "like") {
+        showNotice("Liked. Click Generate Outfits when you’re ready for new combinations.");
+      } else if (next === "dislike") {
+        showNotice("Disliked. Click Generate Outfits when you’re ready for new combinations.");
+      } else {
+        showNotice("Feedback removed.");
+      }
     } catch (error) {
       setActionError(
         getErrorMessage(error, "Unable to save outfit feedback.")
@@ -83,6 +113,12 @@ export default function RecommendationsPage() {
 
   const isBusy = isLoadingRecommendations || isGeneratingRecommendations;
   const effectiveError = actionError ?? recommendationsError;
+  const hasPersonalizationActive = allDisplayed.some(
+    (item) =>
+      item.preferenceScore !== undefined &&
+      item.preferenceScore !== null &&
+      Math.abs(item.preferenceScore) > 1e-6
+  );
 
   return (
     <AppShell
@@ -121,6 +157,12 @@ export default function RecommendationsPage() {
           </Button>
         </div>
       </header>
+
+      {feedbackNotice && (
+        <div className={styles.noticeBar} role="status" aria-live="polite">
+          <p className={styles.noticeText}>{feedbackNotice}</p>
+        </div>
+      )}
 
       {effectiveError ? (
         <div className={styles.stateBox} role="alert">
@@ -214,7 +256,9 @@ export default function RecommendationsPage() {
                 Picked for you
               </h2>
               <p className={styles.sectionMeta}>
-                Ranked from your wardrobe items
+                {hasPersonalizationActive
+                  ? "Based on your preferences."
+                  : "Ranked from your wardrobe items"}
               </p>
             </div>
 

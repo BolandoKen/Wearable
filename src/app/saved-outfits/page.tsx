@@ -47,9 +47,30 @@ export default function SavedOutfitsPage() {
   const [loadedKey, setLoadedKey] = useState("");
   const [listError, setListError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
+  const noticeTimeoutRef = useRef<number | null>(null);
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
   const [removingOutfitId, setRemovingOutfitId] = useState<string | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimeoutRef.current !== null) {
+        window.clearTimeout(noticeTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const showNotice = (message: string) => {
+    setFeedbackNotice(message);
+    if (noticeTimeoutRef.current !== null) {
+      window.clearTimeout(noticeTimeoutRef.current);
+    }
+    noticeTimeoutRef.current = window.setTimeout(() => {
+      setFeedbackNotice(null);
+      noticeTimeoutRef.current = null;
+    }, 4000);
+  };
 
   const currentKey = `${sortBy}|${visibleCount}|${savedOutfitsVersion}`;
   const isLoadingList = loadedKey !== currentKey && listError === null;
@@ -154,6 +175,13 @@ export default function SavedOutfitsPage() {
     setActionError(null);
     try {
       await setOutfitFeedback(outfitId, next);
+      if (next === "like") {
+        showNotice("Liked. Saved to your preferences.");
+      } else if (next === "dislike") {
+        showNotice("Disliked. Saved to your preferences.");
+      } else {
+        showNotice("Feedback removed.");
+      }
     } catch (error) {
       setActionError(
         getErrorMessage(error, "Unable to save outfit feedback.")
@@ -193,6 +221,12 @@ export default function SavedOutfitsPage() {
           </div>
         )}
       </header>
+
+      {feedbackNotice && (
+        <div className={styles.noticeBar} role="status" aria-live="polite">
+          <p className={styles.noticeText}>{feedbackNotice}</p>
+        </div>
+      )}
 
       {actionError && (
         <div className={styles.toolbar} role="alert">
