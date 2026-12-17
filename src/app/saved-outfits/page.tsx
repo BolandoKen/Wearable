@@ -10,6 +10,7 @@ import { SavedOutfitCard } from "@/components/SavedOutfitCard";
 import { SavedOutfitsEmptyState } from "@/components/SavedOutfitsEmptyState";
 import { LOCAL_USER_PROFILE } from "@/constants/user";
 import { useWardrobe } from "@/context/WardrobeContext";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { AppShell } from "@/layouts/AppShell";
 import { getErrorMessage, isAbortError } from "@/services/apiClient";
 import { listSavedOutfits } from "@/services/savedOutfits";
@@ -361,11 +362,11 @@ function RemoveSavedOutfitModal({
   const descriptionId = useId();
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
+  useBodyScrollLock(isOpen);
+
   useEffect(() => {
     if (!isOpen) return;
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const timer = window.setTimeout(() => {
       cancelButtonRef.current?.focus();
     }, 0);
@@ -381,7 +382,6 @@ function RemoveSavedOutfitModal({
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
     };
   }, [isOpen, isRemoving, onCancel]);
 

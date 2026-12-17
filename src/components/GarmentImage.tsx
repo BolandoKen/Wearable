@@ -8,6 +8,7 @@ export interface GarmentImageProps {
   imageUrl?: string;
   alt?: string;
   className?: string;
+  imageFit?: "cover" | "contain";
 }
 
 export function GarmentImage({
@@ -15,6 +16,7 @@ export function GarmentImage({
   imageUrl,
   alt,
   className = "",
+  imageFit = "cover",
 }: GarmentImageProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const lines = label.split("\n");
@@ -27,7 +29,9 @@ export function GarmentImage({
         <img
           src={imageUrl}
           alt={alt ?? lines.join(" ")}
-          className={styles.realImage}
+          className={`${styles.realImage} ${
+            imageFit === "contain" ? styles.containImage : ""
+          }`.trim()}
           onError={() => setFailedUrl(imageUrl)}
         />
       </div>

@@ -98,6 +98,13 @@
   line-height: var(--leading-default);
 }
 
+@media (max-height: 760px) and (min-width: 901px) {
+  .sidebar {
+    gap: var(--space-8);
+    padding: var(--space-6) var(--space-5);
+  }
+}
+
 @media (max-width: 900px) {
   .sidebar {
     display: none;

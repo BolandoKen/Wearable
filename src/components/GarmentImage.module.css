@@ -44,3 +44,8 @@
   object-position: center;
   display: block;
 }
+
+.containImage {
+  object-fit: contain;
+  padding: var(--space-2);
+}

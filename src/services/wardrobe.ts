@@ -123,7 +123,7 @@ export function mapGarmentDtoToGarment(dto: GarmentResponseDTO): Garment {
     name: dto.name,
     category: dto.display_category,
     mlCategory: dto.ml_category,
-    color: dto.color?.trim() || "Unspecified",
+    color: dto.color?.trim() ?? "",
     addedAt: dto.created_at,
     addedLabel: formatAddedLabel(dto.created_at),
     placeholderLabel: `${dto.display_category.toUpperCase()} IMAGE`,

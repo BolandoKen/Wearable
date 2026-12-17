@@ -179,6 +179,8 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-5);
+  overflow: hidden;
+  overscroll-behavior: contain;
   background-color: rgba(31, 31, 31, 0.35);
   animation: modalFadeIn 200ms ease-out both;
 }
@@ -188,6 +190,10 @@
   flex-direction: column;
   gap: var(--space-4);
   width: min(460px, 100%);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-6);
   background-color: var(--color-bg-canvas);
   border: var(--border-width-thin) solid var(--color-border-card);

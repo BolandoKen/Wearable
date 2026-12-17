@@ -13,6 +13,7 @@ export interface GarmentCardProps {
   layout?: "vertical" | "horizontal";
   metaMode?: "added" | "color" | "category";
   imageHeightVariant?: "overview" | "wardrobe";
+  imageFit?: "cover" | "contain";
   showAction?: boolean;
   showMenu?: boolean;
   animationIndex?: number;
@@ -26,6 +27,7 @@ export function GarmentCard({
   layout = "vertical",
   metaMode = "added",
   imageHeightVariant = "overview",
+  imageFit = "cover",
   showAction = false,
   showMenu = false,
   animationIndex = 0,
@@ -59,9 +61,17 @@ export function GarmentCard({
     };
   }, [menuOpen]);
 
+  const normalizedColor = garment.color?.trim() ?? "";
+  const hasDisplayColor =
+    normalizedColor.length > 0 &&
+    normalizedColor.toLowerCase() !== "unspecified" &&
+    normalizedColor.toLowerCase() !== "wardrobe item";
+
   const metaText =
     metaMode === "color"
-      ? `${garment.category} · ${garment.color}`
+      ? hasDisplayColor
+        ? `${garment.category} · ${normalizedColor}`
+        : garment.category
       : metaMode === "category"
         ? garment.category
         : `${garment.category}  ·  ${garment.addedLabel}`;
@@ -134,6 +144,7 @@ export function GarmentCard({
         imageUrl={garment.imageUrl}
         alt={garment.name}
         className={imageClass}
+        imageFit={imageFit}
       />
       <div className={styles.body}>
         <div className={styles.titleRow}>

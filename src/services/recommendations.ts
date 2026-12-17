@@ -68,7 +68,7 @@ export function mapOutfitItemsToGarments(
         name: item.name,
         category,
         mlCategory,
-        color: item.removed_from_wardrobe ? "Removed" : "Wardrobe item",
+        color: item.removed_from_wardrobe ? "Removed from wardrobe" : "",
         addedAt: "",
         addedLabel: item.removed_from_wardrobe
           ? "Removed from wardrobe"

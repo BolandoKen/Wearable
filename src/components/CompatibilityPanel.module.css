@@ -28,6 +28,13 @@
   line-height: var(--leading-default);
 }
 
+.personalizedMeta {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-default);
+}
+
 .explanationColumn {
   display: flex;
   flex-direction: column;

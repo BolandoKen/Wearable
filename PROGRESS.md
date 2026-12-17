@@ -8,9 +8,12 @@
 
 - [x] Removed automatic recommendation regeneration after like/dislike feedback in `WardrobeContext.tsx` (`setOutfitFeedback`), keeping the current four outfits displayed in place until the user explicitly clicks **Generate Outfits** while preserving backend discovery filtering on manual regeneration
 - [x] Added subtle, `prefers-reduced-motion`-aware card entrance animations (`useInViewOnce`, `animations.module.css`) and skeleton placeholders (`CardSkeletons.tsx`) across Overview, My Wardrobe, Recommendations, Saved Outfits, and Preferences
-- [x] Enhanced the Add Clothing modal (`AddClothingModal.tsx`) with smooth `grid-template-rows` height transitions, an animated garment scanning overlay, CSS spinner + indeterminate activity bar, and fade/slide reveal for classification results and error/retry states
+- [x] Enhanced the Add Clothing modal (`AddClothingModal.tsx`) with coordinated Gemini-inspired AI processing micro-interactions (`image-entering` → `analyzing` glow/shimmer → `glow-fading` → `revealing` fade-up), smooth `grid-template-rows` dropzone-to-preview swapping (hiding the dropzone once an image is selected), and graceful error/retry states
+- [x] Extended discovery filtering (`saved_outfit_repository.py`, `recommendations.py`) to exclude exact saved, liked, and disliked combinations by canonical `combination_key` before `top_k` selection and restore eligibility when unsaved and feedback-free (`27/27` pytest tests passing)
+- [x] Added a confirmation modal with exit animation when removing outfits on `/saved-outfits` (`RemoveSavedOutfitModal`) while preserving existing feedback and preference memory
+- [x] Completed focused responsive UI & usability audit (`useBodyScrollLock`, pinned header/footer with single `.modalBody` scroll region in `OutfitDetail` and `AddClothingModal`, compact desktop spacing, removed nonfunctional `View garment →` links and `"Unspecified"`/`"Wardrobe item"` fallback labels, switched `OutfitDetail` garment images to responsive `object-fit: contain`)
 - [x] Integrated muted `jiggicons-react` interaction icons (`Upload`, `Saved`, `Bookmark`, `Heart`, `Flash`) with `lucide-react` fallbacks (`Loader2`, `Info`, `ThumbsDown`) and refined active/press button states (`Button.module.css`)
-- [x] Verified `26/26` backend pytest tests, `npx tsc --noEmit`, `npm run lint`, and `npm run build`
+- [x] Verified `27/27` backend pytest tests, Playwright multi-viewport browser audit (`390×844`, `768×1024`, `1280×720`, `1440×900`, `1920×1080` across all 5 routes + both modals, 0 errors/overflows), `npx tsc --noEmit`, `npm run lint`, and `npm run build`
 
 ## Completed Phases
 

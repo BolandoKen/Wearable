@@ -8,6 +8,7 @@ import { OutfitDetail } from "@/components/OutfitDetail";
 import { SavedOutfitCard } from "@/components/SavedOutfitCard";
 import { LOCAL_USER_PROFILE } from "@/constants/user";
 import { useWardrobe } from "@/context/WardrobeContext";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { AppShell } from "@/layouts/AppShell";
 import { getErrorMessage } from "@/services/apiClient";
 import type { FeedbackState, Outfit } from "@/types/wardrobe";
@@ -235,11 +236,11 @@ function ResetConfirmationModal({
   const titleId = useId();
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
+  useBodyScrollLock(isOpen);
+
   useEffect(() => {
     if (!isOpen) return;
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const timer = window.setTimeout(() => {
       cancelButtonRef.current?.focus();
     }, 0);
@@ -255,7 +256,6 @@ function ResetConfirmationModal({
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
     };
   }, [isOpen, isResetting, onCancel]);
 

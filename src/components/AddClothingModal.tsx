@@ -16,6 +16,7 @@ import {
   type JiggiconHandle,
 } from "jiggicons-react";
 import { Button } from "@/components/Button";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   getErrorMessage,
   isAbortError,
@@ -236,14 +237,13 @@ function AddClothingDialogContent({
     };
   }, [abortClassification, revokeObjectUrl]);
 
+  useBodyScrollLock(true);
+
   useEffect(() => {
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
 
     const focusTimer = window.setTimeout(() => {
       closeButtonRef.current?.focus();
@@ -279,7 +279,6 @@ function AddClothingDialogContent({
     return () => {
       window.clearTimeout(focusTimer);
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
       previousFocusRef.current?.focus();
     };
   }, [onClose, isSubmitting]);
@@ -556,42 +555,44 @@ function AddClothingDialogContent({
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <div className={styles.mobileTopBar}>
-          <span className={styles.mobileBrand}>Wearable</span>
-          <button
-            type="button"
-            className={styles.iconCloseButton}
-            aria-label="Close add clothing dialog"
-            onClick={handleRequestClose}
-            disabled={isSubmitting}
-          >
-            <X size={20} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-        </div>
-
-        <header className={styles.header}>
-          <div className={styles.headingGroup}>
-            <p className={styles.eyebrow}>
-              {isEditing ? "UPDATE GARMENT" : "ADD TO YOUR WARDROBE"}
-            </p>
-            <h2 id={titleId} className={styles.title}>
-              {isEditing ? "Edit garment" : "Add clothing"}
-            </h2>
-            <p className={styles.subtitle}>
-              One garment at a time. Ready for your next outfit.
-            </p>
+        <div className={styles.modalHeaderRegion}>
+          <div className={styles.mobileTopBar}>
+            <span className={styles.mobileBrand}>Wearable</span>
+            <button
+              type="button"
+              className={styles.iconCloseButton}
+              aria-label="Close add clothing dialog"
+              onClick={handleRequestClose}
+              disabled={isSubmitting}
+            >
+              <X size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
           </div>
-          <button
-            ref={closeButtonRef}
-            type="button"
-            className={`${styles.iconCloseButton} ${styles.desktopCloseButton}`}
-            aria-label="Close add clothing dialog"
-            onClick={handleRequestClose}
-            disabled={isSubmitting}
-          >
-            <X size={20} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-        </header>
+
+          <header className={styles.header}>
+            <div className={styles.headingGroup}>
+              <p className={styles.eyebrow}>
+                {isEditing ? "UPDATE GARMENT" : "ADD TO YOUR WARDROBE"}
+              </p>
+              <h2 id={titleId} className={styles.title}>
+                {isEditing ? "Edit garment" : "Add clothing"}
+              </h2>
+              <p className={styles.subtitle}>
+                One garment at a time. Ready for your next outfit.
+              </p>
+            </div>
+            <button
+              ref={closeButtonRef}
+              type="button"
+              className={`${styles.iconCloseButton} ${styles.desktopCloseButton}`}
+              aria-label="Close add clothing dialog"
+              onClick={handleRequestClose}
+              disabled={isSubmitting}
+            >
+              <X size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </header>
+        </div>
 
         <input
           ref={fileInputRef}
@@ -601,7 +602,8 @@ function AddClothingDialogContent({
           onChange={handleFileInputChange}
         />
 
-        <div className={styles.mediaSlotSection}>
+        <div className={styles.modalBody}>
+          <div className={styles.mediaSlotSection}>
           <div
             className={`${styles.mediaCollapse} ${
               hasSelectedImage ? styles.mediaCollapseOpen : ""
@@ -962,33 +964,36 @@ function AddClothingDialogContent({
             )}
           </div>
         </div>
+        </div>
 
-        <div className={styles.divider} aria-hidden="true" />
+        <div className={styles.modalFooterRegion}>
+          <div className={styles.divider} aria-hidden="true" />
 
-        <footer className={styles.footer}>
-          <Button
-            variant="secondary"
-            className={styles.footerCancelButton}
-            onClick={handleRequestClose}
-            disabled={isSubmitting}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!canSubmit}
-            className={styles.footerConfirmButton}
-            onClick={() => void handleConfirm()}
-          >
-            {isSubmitting
-              ? isEditing
-                ? "Saving changes..."
-                : "Adding clothing..."
-              : isEditing
-                ? "Save changes"
-                : "Confirm & add clothing"}
-          </Button>
-        </footer>
+          <footer className={styles.footer}>
+            <Button
+              variant="secondary"
+              className={styles.footerCancelButton}
+              onClick={handleRequestClose}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!canSubmit}
+              className={styles.footerConfirmButton}
+              onClick={() => void handleConfirm()}
+            >
+              {isSubmitting
+                ? isEditing
+                  ? "Saving changes..."
+                  : "Adding clothing..."
+                : isEditing
+                  ? "Save changes"
+                  : "Confirm & add clothing"}
+            </Button>
+          </footer>
+        </div>
       </div>
     </div>
   );
