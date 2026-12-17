@@ -135,7 +135,7 @@ export function GarmentCard({
       style={entranceStyle}
       className={`${styles.card} ${
         layout === "horizontal" ? styles.horizontal : styles.vertical
-      } ${animStyles.cardEntrance} ${
+      } ${menuOpen ? styles.cardMenuOpen : ""} ${animStyles.cardEntrance} ${
         hasEntered ? animStyles.cardEntranceVisible : ""
       }`}
     >

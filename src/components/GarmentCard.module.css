@@ -1,6 +1,11 @@
 .card {
+  position: relative;
   display: flex;
   min-width: 0;
+}
+
+.cardMenuOpen {
+  z-index: 30;
 }
 
 .vertical {
