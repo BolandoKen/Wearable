@@ -1,5 +1,7 @@
 """Garment classification and wardrobe CRUD API endpoints."""
 
+import hashlib
+
 import anyio
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
@@ -11,8 +13,10 @@ from backend.app.models.garment import Garment
 from backend.app.repositories.garment_repository import GarmentRepository
 from backend.app.schemas.garment import (
     CategoryCountItem,
+    CategorySuggestionItem,
     ClassifyGarmentResponse,
     CreateGarmentRequest,
+    DuplicateGarmentMatch,
     GarmentListResponse,
     GarmentResponse,
     GarmentSortParam,
@@ -22,6 +26,7 @@ from backend.app.schemas.garment import (
 from backend.app.services.categories import DISPLAY_CATEGORIES, to_ml_category
 from backend.app.services.ml_classifier import (
     GarmentInferenceService,
+    ImageValidationError,
     InvalidImageError,
     MLServiceInitializationError,
     get_garment_inference_service,
@@ -112,6 +117,7 @@ async def _read_and_validate_upload(
 )
 async def classify_garment_image(
     file: UploadFile = File(...),
+    db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
     temp_store: TempUploadStore = Depends(_get_temp_store),
     inference: GarmentInferenceService = Depends(get_garment_inference_service),
@@ -130,6 +136,11 @@ async def classify_garment_image(
                 content, content_type
             )
         )
+    except ImageValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
     except InvalidImageError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -151,11 +162,36 @@ async def classify_garment_image(
         confidence=result.confidence,
     )
 
+    image_hash = hashlib.sha256(normalized_content).hexdigest()
+    duplicate_garment = GarmentRepository(db).find_by_image_hash(image_hash)
+    duplicate_match = (
+        DuplicateGarmentMatch(
+            id=duplicate_garment.id,
+            name=duplicate_garment.name,
+            display_category=duplicate_garment.display_category,  # type: ignore[arg-type]
+        )
+        if duplicate_garment is not None
+        else None
+    )
+
+    suggestions = [
+        CategorySuggestionItem(
+            category=cat,  # type: ignore[arg-type]
+            confidence=prob,
+        )
+        for cat, prob in result.top_suggestions
+    ]
+
     return ClassifyGarmentResponse(
         upload_id=record.upload_id,
         predicted_ml_category=record.predicted_ml_category,  # type: ignore[arg-type]
         predicted_display_category=record.predicted_display_category,  # type: ignore[arg-type]
         confidence=record.confidence,
+        display_confidence=result.display_confidence,
+        display_margin=result.display_margin,
+        is_uncertain=result.is_uncertain,
+        top_suggestions=suggestions,
+        duplicate_match=duplicate_match,
         embedding_dim=int(record.embedding.shape[0]),
         encoder_version=record.encoder_version,
         expires_at=record.expires_at,
@@ -401,6 +437,11 @@ async def replace_garment_image(
                 content, content_type
             )
         )
+    except ImageValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
     except InvalidImageError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

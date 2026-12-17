@@ -75,8 +75,22 @@ interface ClassificationState {
   predictedDisplayCategory: GarmentCategory;
   predictedMlCategory: MLGarmentCategory;
   confidence: number;
+  displayConfidence: number | null;
+  displayMargin: number | null;
+  isUncertain: boolean;
+  topSuggestions: GarmentCategory[];
+  duplicateMatch: {
+    id: string;
+    name: string;
+    displayCategory: GarmentCategory;
+  } | null;
   expiresAt: string;
 }
+
+type ClassificationErrorKind =
+  | "invalid-image"
+  | "unsupported"
+  | "service-failure";
 
 type AiProcessingPhase =
   | "idle"
@@ -84,6 +98,7 @@ type AiProcessingPhase =
   | "analyzing"
   | "glow-fading"
   | "revealing"
+  | "uncertain"
   | "settled"
   | "error";
 
@@ -197,6 +212,8 @@ function AddClothingDialogContent({
   const [classificationError, setClassificationError] = useState<string | null>(
     null
   );
+  const [classificationErrorKind, setClassificationErrorKind] =
+    useState<ClassificationErrorKind | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const clearAiTimers = useCallback(() => {
@@ -297,6 +314,7 @@ function AddClothingDialogContent({
       setIsClassifying(true);
       setClassification(null);
       setClassificationError(null);
+      setClassificationErrorKind(null);
       setErrorMessage(null);
 
       // Start model inference immediately at t=0
@@ -344,17 +362,39 @@ function AddClothingDialogContent({
           }
         }
 
+        const isUncertain = Boolean(result.is_uncertain);
+        const suggestions = (result.top_suggestions ?? [])
+          .map((item) => item.category)
+          .slice(0, 3);
+
         setClassification({
           uploadId: result.upload_id,
           predictedDisplayCategory: result.predicted_display_category,
           predictedMlCategory: result.predicted_ml_category,
           confidence: result.confidence,
+          displayConfidence: result.display_confidence ?? null,
+          displayMargin: result.display_margin ?? null,
+          isUncertain,
+          topSuggestions:
+            suggestions.length > 0
+              ? suggestions
+              : [result.predicted_display_category],
+          duplicateMatch: result.duplicate_match
+            ? {
+                id: result.duplicate_match.id,
+                name: result.duplicate_match.name,
+                displayCategory: result.duplicate_match.display_category,
+              }
+            : null,
           expiresAt: result.expires_at,
         });
-        setCategory(result.predicted_display_category);
+        // Require explicit category selection when prediction is uncertain
+        setCategory(isUncertain ? "" : result.predicted_display_category);
         setIsClassifying(false);
 
-        if (prefersReducedMotion) {
+        if (isUncertain) {
+          setAiPhase("uncertain");
+        } else if (prefersReducedMotion) {
           setAiPhase("settled");
         } else {
           setAiPhase("revealing");
@@ -370,6 +410,15 @@ function AddClothingDialogContent({
         }
         clearAiTimers();
         setClassification(null);
+        let errorKind: ClassificationErrorKind = "service-failure";
+        if (isApiError(error)) {
+          if (error.status === 400 || error.status === 422) {
+            errorKind = "invalid-image";
+          } else if (error.status === 413 || error.status === 415) {
+            errorKind = "unsupported";
+          }
+        }
+        setClassificationErrorKind(errorKind);
         setClassificationError(
           getErrorMessage(error, "Unable to classify the selected image.")
         );
@@ -452,6 +501,7 @@ function AddClothingDialogContent({
     setIsDragging(false);
     setClassification(null);
     setClassificationError(null);
+    setClassificationErrorKind(null);
     setIsClassifying(false);
     setAiPhase("idle");
     setErrorMessage(null);
@@ -513,9 +563,11 @@ function AddClothingDialogContent({
     } catch (error) {
       if (isApiError(error) && (error.isExpiredUpload || error.status === 404)) {
         setClassification(null);
+        setClassificationErrorKind("service-failure");
         setClassificationError(
           "Your staged upload expired. Re-classify the image to save."
         );
+        setAiPhase("error");
       } else {
         setErrorMessage(
           getErrorMessage(error, "Unable to save garment. Please try again.")
@@ -526,10 +578,6 @@ function AddClothingDialogContent({
     }
   };
 
-  const confidencePercent = classification
-    ? Math.round(classification.confidence * 100)
-    : null;
-
   const isGlowVisible = !isEditing && aiPhase === "analyzing";
   const isGlowFading = !isEditing && aiPhase === "glow-fading";
   const isCategoryAnalyzing =
@@ -538,6 +586,8 @@ function AddClothingDialogContent({
       aiPhase === "analyzing" ||
       aiPhase === "glow-fading");
   const isCategoryRevealing = !isEditing && aiPhase === "revealing";
+  const isUncertainResult =
+    !isEditing && !isClassifying && !classificationError && Boolean(classification?.isUncertain);
 
   return (
     <div
@@ -769,6 +819,9 @@ function AddClothingDialogContent({
                   or browse files &nbsp;·&nbsp; JPG, PNG, WebP, or HEIC, up to 10
                   MB
                 </p>
+                <p className={styles.dropzoneGuidance}>
+                  For best results, upload one clothing item per photo.
+                </p>
                 <Button
                   variant="secondary"
                   className={styles.browseButton}
@@ -861,11 +914,13 @@ function AddClothingDialogContent({
               ? styles.detectionPanelAnalyzing
               : classificationError
                 ? styles.detectionPanelError
-                : isCategoryRevealing
-                  ? styles.detectionPanelRevealing
-                  : classification
-                    ? styles.detectionPanelSuccess
-                    : ""
+                : isUncertainResult
+                  ? styles.detectionPanelUncertain
+                  : isCategoryRevealing
+                    ? styles.detectionPanelRevealing
+                    : classification
+                      ? styles.detectionPanelSuccess
+                      : ""
           }`}
           aria-live="polite"
         >
@@ -895,7 +950,7 @@ function AddClothingDialogContent({
                   className={styles.spinner}
                   aria-hidden="true"
                 />
-              ) : !isEditing && !classificationError && classification ? (
+              ) : !isEditing && !classificationError && classification && !isUncertainResult ? (
                 <Saved
                   size={16}
                   variant="outline"
@@ -929,9 +984,15 @@ function AddClothingDialogContent({
                   : isClassifying
                     ? "Analyzing garment..."
                     : classificationError
-                      ? "Classification unavailable"
+                      ? classificationErrorKind === "invalid-image"
+                        ? "Image couldn’t be used"
+                        : classificationErrorKind === "unsupported"
+                          ? "Unsupported file"
+                          : "Classification unavailable"
                       : classification
-                        ? `Detected: ${classification.predictedDisplayCategory} · ${confidencePercent}% confidence`
+                        ? isUncertainResult
+                          ? "Suggested category needs review"
+                          : `Suggested category: ${classification.predictedDisplayCategory}`
                         : "Waiting for garment image"}
               </p>
             </div>
@@ -939,26 +1000,68 @@ function AddClothingDialogContent({
               {isEditing
                 ? "Update the name or category, or replace the image to regenerate its visual embedding."
                 : isClassifying
-                  ? "Extracting ViT visual features and predicting category..."
+                  ? "Extracting visual features and identifying category..."
                   : classificationError
                     ? classificationError
                     : classification
-                      ? category &&
-                        category !== classification.predictedDisplayCategory
-                        ? `Overridden to ${category}. Confirm below to save this garment.`
-                        : "You can adjust the garment name or category above before saving."
-                      : "Upload a clothing photo above to run automatic ViT category detection."}
+                      ? isUncertainResult
+                        ? category
+                          ? `Selected ${category}. Confirm below to save this garment.`
+                          : "Please select the best matching category above, or replace with a clearer photo of one garment."
+                        : category &&
+                            category !== classification.predictedDisplayCategory
+                          ? `Updated to ${category}. Confirm below to save this garment.`
+                          : "You can adjust the garment name or category above before saving."
+                      : "Upload a clothing photo above to get a category suggestion."}
             </p>
+            {!isEditing && isUncertainResult && classification && (
+              <div className={styles.suggestionChips} role="group" aria-label="Category suggestions">
+                {classification.topSuggestions.map((suggestedCat) => (
+                  <button
+                    key={suggestedCat}
+                    type="button"
+                    className={`${styles.suggestionChip} ${
+                      category === suggestedCat ? styles.suggestionChipActive : ""
+                    }`}
+                    onClick={() => setCategory(suggestedCat)}
+                  >
+                    {suggestedCat}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!isEditing && classification?.duplicateMatch && (
+              <p className={styles.duplicateNotice}>
+                Matches an existing item in your wardrobe ({classification.duplicateMatch.name} ·{" "}
+                {classification.duplicateMatch.displayCategory}). You can still add it or replace the image.
+              </p>
+            )}
             {!isEditing && classificationError && selectedFile && !isClassifying && (
               <div className={styles.detectionActions}>
+                {classificationErrorKind === "service-failure" && (
+                  <button
+                    type="button"
+                    className={styles.inlineLink}
+                    onClick={() =>
+                      void runClassification(selectedFile, { skipImageFade: true })
+                    }
+                  >
+                    Retry classification
+                  </button>
+                )}
                 <button
                   type="button"
                   className={styles.inlineLink}
-                  onClick={() =>
-                    void runClassification(selectedFile, { skipImageFade: true })
-                  }
+                  onClick={() => fileInputRef.current?.click()}
                 >
-                  Retry classification
+                  Replace image
+                </button>
+                <button
+                  type="button"
+                  className={styles.inlineLink}
+                  onClick={handleRemoveImage}
+                >
+                  Remove
                 </button>
               </div>
             )}

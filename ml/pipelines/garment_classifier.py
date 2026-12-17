@@ -65,11 +65,26 @@ class GarmentClassifier:
     @torch.inference_mode()
     def predict(self, embedding: np.ndarray) -> GarmentPrediction:
         """Predict category and softmax confidence for a single embedding."""
+        prediction, _ = self.predict_with_probabilities(embedding)
+        return prediction
+
+    @torch.inference_mode()
+    def predict_with_probabilities(
+        self, embedding: np.ndarray
+    ) -> tuple[GarmentPrediction, dict[str, float]]:
+        """Return top-1 prediction along with softmax probabilities across all classes."""
         x = torch.from_numpy(embedding).float().unsqueeze(0).to(self.device)
         logits = self.model(x)
-        probabilities = torch.softmax(logits, dim=1)
-        confidence, index = probabilities.max(dim=1)
-        return GarmentPrediction(
-            category=self.category_names[int(index.item())],
-            confidence=float(confidence.item()),
+        probabilities = torch.softmax(logits, dim=1)[0]
+        confidence, index = probabilities.max(dim=0)
+        prob_map = {
+            name: float(probabilities[idx].item())
+            for idx, name in enumerate(self.category_names)
+        }
+        return (
+            GarmentPrediction(
+                category=self.category_names[int(index.item())],
+                confidence=float(confidence.item()),
+            ),
+            prob_map,
         )

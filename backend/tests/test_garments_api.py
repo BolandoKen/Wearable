@@ -8,7 +8,7 @@ from typing import Generator
 
 from fastapi.testclient import TestClient
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 import pytest
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from backend.app.core.config import get_settings
 from backend.app.db.session import get_db
 from backend.app.main import create_app
 from backend.app.models import Garment, Outfit, OutfitItem, SavedOutfit
+from backend.app.services.categories import aggregate_display_probabilities
 from backend.app.services.ml_classifier import (
     ClassificationResult,
     GarmentInferenceService,
@@ -53,9 +54,23 @@ class MockGarmentInferenceService:
         return vec, "google/vit-base-patch16-224-in21k"
 
 
-def _make_png_bytes(color: tuple[int, int, int] = (20, 40, 80)) -> bytes:
+def _make_png_bytes(
+    color: tuple[int, int, int] = (20, 40, 80),
+    *,
+    width: int = 64,
+    height: int = 64,
+    blank: bool = False,
+) -> bytes:
     buf = BytesIO()
-    Image.new("RGB", (64, 64), color).save(buf, format="PNG")
+    img = Image.new("RGB", (width, height), color)
+    if not blank:
+        draw = ImageDraw.Draw(img)
+        accent = tuple((c + 48) % 256 for c in color)
+        draw.rectangle(
+            [width // 4, height // 4, (width * 3) // 4, (height * 3) // 4],
+            fill=accent,
+        )
+    img.save(buf, format="PNG")
     return buf.getvalue()
 
 
@@ -382,3 +397,150 @@ def test_orphaned_file_cleanup_on_db_failure(
 
     # Permanent storage must have zero orphaned files
     assert list(test_settings.resolved_image_storage_dir().glob("*.png")) == []
+
+
+def test_image_quality_validation_and_plain_garment_allowance(
+    api_client: TestClient,
+) -> None:
+    """Reject tiny, extreme-aspect, and completely blank images; allow plain white/black garments."""
+    # 1. Completely blank white & black images -> 422
+    for color in ((255, 255, 255), (0, 0, 0)):
+        blank_bytes = _make_png_bytes(color=color, blank=True)
+        resp = api_client.post(
+            "/api/v1/garments/classify",
+            files={"file": ("blank.png", blank_bytes, "image/png")},
+        )
+        assert resp.status_code == 422
+        assert "blank" in resp.json()["detail"].lower()
+
+    # 2. Too small (< 64x64) -> 422
+    tiny_bytes = _make_png_bytes(width=32, height=32)
+    resp_tiny = api_client.post(
+        "/api/v1/garments/classify",
+        files={"file": ("tiny.png", tiny_bytes, "image/png")},
+    )
+    assert resp_tiny.status_code == 422
+    assert "64" in resp_tiny.json()["detail"]
+
+    # 3. Extreme aspect ratio (> 5:1) -> 422
+    strip_bytes = _make_png_bytes(width=500, height=70)
+    resp_strip = api_client.post(
+        "/api/v1/garments/classify",
+        files={"file": ("strip.png", strip_bytes, "image/png")},
+    )
+    assert resp_strip.status_code == 422
+
+    # 4. Valid plain white garment on slightly off-white background (low contrast) -> 200
+    buf = BytesIO()
+    plain_white = Image.new("RGB", (128, 128), (242, 242, 242))
+    draw = ImageDraw.Draw(plain_white)
+    draw.rectangle([32, 24, 96, 108], fill=(252, 252, 252))
+    plain_white.save(buf, format="PNG")
+    resp_white = api_client.post(
+        "/api/v1/garments/classify",
+        files={"file": ("white_tee.png", buf.getvalue(), "image/png")},
+    )
+    assert resp_white.status_code == 200
+
+
+def test_five_class_aggregation_uncertainty_and_duplicate_match(
+    isolated_env,
+) -> None:
+    """Verify 5-class probability aggregation, uncertain flag, and non-blocking duplicate match."""
+    # Split Accessories mass across bags + sunglasses + scarves + tops
+    agg = aggregate_display_probabilities(
+        {
+            "bags": 0.25,
+            "sunglasses": 0.20,
+            "scarves": 0.15,
+            "tops": 0.35,
+            "shoes": 0.05,
+        }
+    )
+    assert agg["Accessories"] == pytest.approx(0.60)
+    assert agg["Tops"] == pytest.approx(0.35)
+    assert agg["Shoes"] == pytest.approx(0.05)
+
+    test_settings, TestingSessionLocal = isolated_env
+    app = create_app()
+
+    class UncertainMockInference(MockGarmentInferenceService):
+        def classify_bytes(self, content: bytes) -> ClassificationResult:
+            GarmentInferenceService.decode_and_validate_image(content)
+            vec = np.full(768, 1.0 / np.sqrt(768), dtype=np.float32)
+            return ClassificationResult(
+                embedding=vec,
+                ml_category="bags",
+                display_category="Accessories",
+                confidence=0.25,
+                encoder_version="google/vit-base-patch16-224-in21k",
+                display_confidence=0.60,
+                display_margin=0.25,
+                is_uncertain=True,
+                top_suggestions=(("Accessories", 0.60), ("Tops", 0.35), ("Shoes", 0.05)),
+            )
+
+    def _override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+            db.commit()
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_settings] = lambda: test_settings
+    app.dependency_overrides[get_garment_inference_service] = (
+        lambda: UncertainMockInference()
+    )
+
+    sample_bytes = _make_png_bytes((90, 90, 120))
+    with TestClient(app) as tc:
+        first_classify = tc.post(
+            "/api/v1/garments/classify",
+            files={"file": ("ambiguous.png", sample_bytes, "image/png")},
+        )
+        assert first_classify.status_code == 200
+        payload1 = first_classify.json()
+        assert payload1["is_uncertain"] is True
+        assert payload1["duplicate_match"] is None
+        assert [s["category"] for s in payload1["top_suggestions"]] == [
+            "Accessories",
+            "Tops",
+            "Shoes",
+        ]
+
+        # Confirm with explicit category selection
+        created = tc.post(
+            "/api/v1/garments",
+            json={
+                "upload_id": payload1["upload_id"],
+                "name": "Canvas Tote",
+                "display_category": "Accessories",
+            },
+        )
+        assert created.status_code == 201
+        created_id = created.json()["id"]
+
+        # Upload exact same image again -> duplicate_match is returned, non-blocking
+        second_classify = tc.post(
+            "/api/v1/garments/classify",
+            files={"file": ("ambiguous_copy.png", sample_bytes, "image/png")},
+        )
+        assert second_classify.status_code == 200
+        payload2 = second_classify.json()
+        assert payload2["duplicate_match"] == {
+            "id": created_id,
+            "name": "Canvas Tote",
+            "display_category": "Accessories",
+        }
+        # Confirming duplicate still succeeds (non-blocking warning)
+        dup_created = tc.post(
+            "/api/v1/garments",
+            json={
+                "upload_id": payload2["upload_id"],
+                "name": "Canvas Tote Copy",
+                "display_category": "Accessories",
+            },
+        )
+        assert dup_created.status_code == 201

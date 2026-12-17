@@ -25,6 +25,16 @@ class GarmentRepository:
         )
         return self.db.execute(stmt).scalar_one_or_none()
 
+    def find_by_image_hash(self, image_hash: str) -> Garment | None:
+        """Find the most recent wardrobe garment matching an exact SHA-256 image hash."""
+        stmt = (
+            select(Garment)
+            .where(Garment.image_hash == image_hash)
+            .order_by(desc(Garment.created_at), desc(Garment.id))
+            .limit(1)
+        )
+        return self.db.execute(stmt).scalar_one_or_none()
+
     def list_garments(
         self,
         *,

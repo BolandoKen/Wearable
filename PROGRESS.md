@@ -13,7 +13,8 @@
 - [x] Added a confirmation modal with exit animation when removing outfits on `/saved-outfits` (`RemoveSavedOutfitModal`) while preserving existing feedback and preference memory
 - [x] Completed focused responsive UI & usability audit (`useBodyScrollLock`, pinned header/footer with single `.modalBody` scroll region in `OutfitDetail` and `AddClothingModal`, compact desktop spacing, removed nonfunctional `View garment →` links and `"Unspecified"`/`"Wardrobe item"` fallback labels, switched `OutfitDetail` garment images to responsive `object-fit: contain`)
 - [x] Integrated muted `jiggicons-react` interaction icons (`Upload`, `Saved`, `Bookmark`, `Heart`, `Flash`) with `lucide-react` fallbacks (`Loader2`, `Info`, `ThumbsDown`) and refined active/press button states (`Button.module.css`)
-- [x] Verified `27/27` backend pytest tests, Playwright multi-viewport browser audit (`390×844`, `768×1024`, `1280×720`, `1440×900`, `1920×1080` across all 5 routes + both modals, 0 errors/overflows), `npx tsc --noEmit`, `npm run lint`, and `npm run build`
+- [x] Hardened garment upload validation & uncertainty UX (`ml_classifier.py`, `categories.py`, `garments.py`, `AddClothingModal.tsx`): authoritative backend blank/resolution/aspect checks (`HTTP 422`), 5-class probability aggregation for category ambiguity (`is_uncertain` neutral review state requiring explicit selection), non-blocking exact `image_hash` duplicate warnings, `"Suggested category"` copy without UI confidence percentages, and `"For best results, upload one clothing item per photo."` helper text
+- [x] Verified `29/29` backend pytest tests, Playwright multi-viewport browser audit (`390×844`, `768×1024`, `1280×720`, `1440×900`, `1920×1080` across all 5 routes + both modals, 0 errors/overflows), `npx tsc --noEmit`, `npm run lint`, and `npm run build`
 
 ## Completed Phases
 
@@ -33,3 +34,4 @@
 - Single-user local application (`LOCAL_USER_PROFILE` in `src/constants/user.ts`); authentication and multi-user accounts are outside current scope.
 - `user_preferences` (`/api/v1/preferences`) remains in SQLite/API for backward compatibility, while the UI exposes only feedback-driven preference memory (`Previously liked` and `Reset learned preferences`).
 - `src/mocks/` files remain in the repository for reference only and are no longer imported by any runtime route or context.
+- **Non-garment / OOD detection limitation:** `garment_classifier.pt` is a closed-set 11-class softmax MLP without a negative/non-garment class or OOD calibration. While degenerate inputs (blank, `< 64×64` px, extreme aspect ratios, corrupted/unsupported files) are rejected authoritatively on the backend, unrelated objects (e.g., animals, food, vehicles, furniture) and normal-aspect screenshots can still receive high softmax confidence (observed `95.7%` on a synthetic UI screenshot). Reliable non-garment rejection requires model retraining with negative samples or an auxiliary OOD/vision-language gate.

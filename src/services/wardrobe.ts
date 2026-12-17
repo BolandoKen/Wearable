@@ -7,11 +7,27 @@ import type {
   WardrobeStats,
 } from "@/types/wardrobe";
 
+export interface CategorySuggestionDTO {
+  category: GarmentCategory;
+  confidence: number;
+}
+
+export interface DuplicateGarmentMatchDTO {
+  id: string;
+  name: string;
+  display_category: GarmentCategory;
+}
+
 export interface ClassifyGarmentResponseDTO {
   upload_id: string;
   predicted_ml_category: MLGarmentCategory;
   predicted_display_category: GarmentCategory;
   confidence: number;
+  display_confidence?: number | null;
+  display_margin?: number | null;
+  is_uncertain?: boolean;
+  top_suggestions?: CategorySuggestionDTO[];
+  duplicate_match?: DuplicateGarmentMatchDTO | null;
   embedding_dim: number;
   encoder_version: string;
   expires_at: string;

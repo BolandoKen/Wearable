@@ -8,6 +8,21 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.app.services.categories import DisplayCategory, MLCategory
 
 
+class CategorySuggestionItem(BaseModel):
+    """Aggregated 5-class display category probability entry."""
+
+    category: DisplayCategory
+    confidence: float
+
+
+class DuplicateGarmentMatch(BaseModel):
+    """Existing wardrobe garment matching the uploaded image hash."""
+
+    id: str
+    name: str
+    display_category: DisplayCategory
+
+
 class ClassifyGarmentResponse(BaseModel):
     """Response from multipart garment classification (no DB record created)."""
 
@@ -15,6 +30,11 @@ class ClassifyGarmentResponse(BaseModel):
     predicted_ml_category: MLCategory
     predicted_display_category: DisplayCategory
     confidence: float
+    display_confidence: float | None = None
+    display_margin: float | None = None
+    is_uncertain: bool = False
+    top_suggestions: list[CategorySuggestionItem] = Field(default_factory=list)
+    duplicate_match: DuplicateGarmentMatch | None = None
     embedding_dim: int
     encoder_version: str
     expires_at: datetime
